@@ -12,4 +12,6 @@ class DeJavuProfile {
     return RegExp(r'^[a-z0-9_]{3,24}$').hasMatch(normalized);
   }
   static bool displayNameIsValid(String input) => input.trim().length >= 1 && input.trim().length <= 60;
+  static bool validUsername(String input) => usernameIsValid(input);
+  static bool validDisplayName(String input) => displayNameIsValid(input);
 }
