@@ -36,7 +36,8 @@ jobs:
             'sign_in_screen.dart'
           }
           local = {'outbox_database.dart'}
-          for f in sorted(root.glob('*.dart')):
+          sources = sorted(root.glob('*.dart'))
+          for f in sources:
             if f.name == 'main.dart':
               target = Path('lib/main.dart')
             elif f.name in models:
