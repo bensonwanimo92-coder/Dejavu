@@ -32,9 +32,30 @@ jobs:
           if settings is None or app is None:
               raise SystemExit('Android Gradle settings/app file missing')
           settings_text = settings.read_text()
-          # Upgrade Kotlin plugin if declared in settings.
-          settings_text = settings_text.replace('version "1.8.0"', 'version "2.1.0"')
-          settings_text = settings_text.replace("version '1.8.0'", "version '2.1.0'")
+          # Force the actual Kotlin Android plugin declaration to 2.1.0.
+          # Do not assume Flutter's generated starter version is always 1.8.0.
+          kotlin_pattern = re.compile(
+              r'(id\\s*\\(?\\s*["\\']org\\.jetbrains\\.kotlin\\.android["\\']\\s*\\)?\\s+version\\s+)["\\'][^"\\']+["\\']'
+          )
+          settings_text, kotlin_matches = kotlin_pattern.subn(r'\\g<1>"2.1.0"', settings_text)
+          if kotlin_matches != 1:
+              raise SystemExit(
+                  'Expected exactly one org.jetbrains.kotlin.android plugin version in '
+                  + str(settings) + ', found ' + str(kotlin_matches)
+              )
+          # Kotlin 2.1 requires a compatible Android Gradle Plugin baseline.
+          agp_pattern = re.compile(
+              r'(id\\s*\\(?\\s*["\\']com\\.android\\.application["\\']\\s*\\)?\\s+version\\s+)["\\'][^"\\']+["\\']'
+          )
+          settings_text, agp_matches = agp_pattern.subn(r'\\g<1>"8.6.1"', settings_text)
+          if agp_matches != 1:
+              raise SystemExit(
+                  'Expected exactly one com.android.application plugin version in '
+                  + str(settings) + ', found ' + str(agp_matches)
+              )
+          if 'org.jetbrains.kotlin.android' not in settings_text or '2.1.0' not in settings_text:
+              raise SystemExit('Kotlin 2.1.0 plugin version verification failed')
+          print('Verified Kotlin Gradle plugin 2.1.0 and Android Gradle Plugin 8.6.1.')
           app_text = app.read_text()
           def insert_in_plugins_block(content, plugin_line, filename):
               lines = content.splitlines()
