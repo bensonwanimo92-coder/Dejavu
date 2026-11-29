@@ -88,8 +88,18 @@ jobs:
           if not wrapper.exists():
               raise SystemExit('Gradle wrapper properties file missing: ' + str(wrapper))
           wrapper_text = wrapper.read_text()
-          wrapper_text, wrapper_matches = re.subn(
-              r'(?m)^distributionUrl=.*          for activity in Path('android/app/src/main').rglob('MainActivity.kt'):
+          wrapper_lines = wrapper_text.splitlines()
+          url_lines = [i for i, line in enumerate(wrapper_lines) if line.startswith('distributionUrl=')]
+          if len(url_lines) != 1:
+              raise SystemExit('Expected exactly one Gradle distributionUrl, found ' + str(len(url_lines)))
+          wrapper_lines[url_lines[0]] = 'distributionUrl=https\\://services.gradle.org/distributions/gradle-8.10.2-all.zip'
+          wrapper_text = '\\n'.join(wrapper_lines) + '\\n'
+          if 'gradle-8.10.2-all.zip' not in wrapper_text:
+              raise SystemExit('Could not set Gradle wrapper to 8.10.2')
+          wrapper.write_text(wrapper_text)
+          print('Verified Gradle wrapper 8.10.2 (compatible with AGP 8.6.1).')
+
+          for activity in Path('android/app/src/main').rglob('MainActivity.kt'):
               body = activity.read_text().replace('package com.dejavu.dejavu', 'package com.dejavu.chat')
               activity.write_text(body)
               target = Path('android/app/src/main/kotlin/com/dejavu/chat/MainActivity.kt')
