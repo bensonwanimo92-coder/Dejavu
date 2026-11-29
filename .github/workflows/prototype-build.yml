@@ -12,34 +12,69 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.27.4'
           channel: stable
-      - name: Reconstruct Flutter layout from flattened repository
+      - name: Reconstruct Flutter project layout
         shell: bash
         run: |
-          mkdir -p lib
-          for f in *.dart; do [ -f "$f" ] && cp "$f" lib/; done
-          mkdir -p android/app
-          cp google-services.json android/app/google-services.json
+          mkdir -p lib/models lib/screens lib/services lib/local
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path('.')
+          models = {
+            'conversation.dart','group_info.dart','message.dart','message_outbox.dart',
+            'message_receipt.dart','outbox_item.dart','privacy_settings.dart','profile.dart'
+          }
+          screens = {
+            'auth_gate.dart','chat_screen.dart','chats_screen.dart','home_screen.dart',
+            'sign_in_screen.dart'
+          }
+          for f in root.glob('*.dart'):
+            if f.name in models:
+              target = Path('lib/models') / f.name
+            elif f.name in screens:
+              target = Path('lib/screens') / f.name
+            elif f.name == 'outbox_database.dart':
+              target = Path('lib/local') / f.name
+            else:
+              target = Path('lib/services') / f.name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(f.read_bytes())
+          PY
           flutter create --platforms=android --org com.dejavu --project-name dejavu .
+          mkdir -p android/app
           cp google-services.json android/app/google-services.json
           python3 - <<'PY'
           from pathlib import Path
           p=Path('pubspec.yaml')
           s=p.read_text()
-          s=s.replace('  path: ^1.9.0','  path: ^1.9.0\n  audioplayers: ^6.1.0\n  video_player: ^2.9.2')
+          if 'audioplayers:' not in s:
+            s=s.replace('  path: ^1.9.0','  path: ^1.9.0\n  audioplayers: ^6.1.0\n  video_player: ^2.9.2')
           p.write_text(s)
+          settings=Path('android/settings.gradle')
+          if not settings.exists():
+            settings=Path('android/settings.gradle.kts')
+          if settings.exists():
+            s=settings.read_text()
+            if 'google()' not in s:
+              s=s.replace('repositories {','repositories {\n        google()\n        mavenCentral()')
+            settings.write_text(s)
           PY
-      - run: flutter pub get
-      - run: flutter analyze
+      - name: Resolve Flutter packages
+        run: flutter pub get
+      - name: Analyze Dart source
+        run: flutter analyze
         continue-on-error: true
       - name: Build debug APK
         run: flutter build apk --debug
       - name: Build optimized release APK
         run: flutter build apk --release
-      - uses: actions/upload-artifact@v4
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
         with:
           name: dejavu-debug-and-release-apks
           path: |
             build/app/outputs/flutter-apk/app-debug.apk
             build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
           retention-days: 14
