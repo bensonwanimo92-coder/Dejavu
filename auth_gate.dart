@@ -42,7 +42,7 @@ class _SplashPage extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Container(width: 112, height: 112,
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(32), color: const Color(0xff10263b),
-                boxShadow: [BoxShadow(color: cyan.withOpacity(.30), blurRadius: 34)], border: Border.all(color: cyan.withOpacity(.45))),
+                boxShadow: [BoxShadow(color: cyan.withValues(alpha: .30), blurRadius: 34)], border: Border.all(color: cyan.withValues(alpha: .45))),
               child: const Icon(Icons.bolt_rounded, size: 74, color: cyan)),
             const SizedBox(height: 26),
             const Text('De~javu', style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold, letterSpacing: 1.2, color: Colors.white)),
