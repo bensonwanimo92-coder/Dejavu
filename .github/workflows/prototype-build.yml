@@ -61,11 +61,11 @@ jobs:
           home = Path('lib/screens/home_screen.dart')
           if home.exists():
             lines = [line for line in home.read_text().splitlines() if line != "import 'package:firebase_auth/firebase_auth.dart';"]
-            home.write_text('\\n'.join(lines) + '\\n')
+            home.write_text('\n'.join(lines) + '\n')
           sender = Path('lib/services/outbox_sender.dart')
           if sender.exists():
             lines = [line for line in sender.read_text().splitlines() if line != "import '../models/outbox_item.dart';"]
-            sender.write_text('\\n'.join(lines) + '\\n')
+            sender.write_text('\n'.join(lines) + '\n')
           profile = Path('lib/models/profile.dart')
           if profile.exists():
             profile.write_text(profile.read_text().replace('input.trim().length >= 1 && input.trim().length <= 60', 'input.trim().isNotEmpty && input.trim().length <= 60'))
