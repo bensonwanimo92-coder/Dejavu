@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../services/conversation_service.dart';
 import 'chat_screen.dart';
+import 'contact_qr_screen.dart';
 
 class ChatsScreen extends StatelessWidget {
   const ChatsScreen({super.key});
@@ -70,7 +71,7 @@ class ChatsScreen extends StatelessWidget {
           context: context,
           builder: (_) => const _NewChatDialog(),
         ),
-        child: const Icon(Icons.add_comment),
+        child: const Icon(Icons.person_add_alt_1),
       ),
     );
   }
@@ -136,7 +137,7 @@ class _NewChatDialogState extends State<_NewChatDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Start a chat'),
+        title: const Text('Find or add a contact'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
