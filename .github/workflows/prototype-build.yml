@@ -143,8 +143,8 @@ jobs:
               if 'dev_dependencies:\n' in s:
                   s = s.replace('dev_dependencies:\n', 'dev_dependencies:\n  flutter_launcher_icons: ^0.14.3\n', 1)
               else:
-                  s += '\\ndev_dependencies:\\n  flutter_launcher_icons: ^0.14.3\\n'
-              s += '\\nflutter_launcher_icons:\\n  android: true\\n  image_path: assets/dejavu_icon.png\\n  adaptive_icon_background: "#05051f"\\n  adaptive_icon_foreground: assets/dejavu_icon.png\\n'
+                  s += '\ndev_dependencies:\n  flutter_launcher_icons: ^0.14.3\n'
+              s += '\nflutter_launcher_icons:\n  android: true\n  image_path: assets/dejavu_icon.png\n  adaptive_icon_background: "#05051f"\n  adaptive_icon_foreground: assets/dejavu_icon.png\n'
           pubspec.write_text(s)
           if not Path('google-services.json').exists():
               raise SystemExit('google-services.json missing from repository root')
