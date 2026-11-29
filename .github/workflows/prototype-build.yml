@@ -34,16 +34,198 @@ jobs:
             raise SystemExit('Could not find Android app Gradle file')
           for p in gradle_files:
             s = p.read_text()
-            s = re.sub(r'minSdkVersion\\s+flutter\\.minSdkVersion', 'minSdkVersion 23', s)
-            s = re.sub(r'minSdk\\s*=\\s*flutter\\.minSdkVersion', 'minSdk = 23', s)
-            if 'minSdkVersion 23' not in s and 'minSdk = 23' not in s:
-              s = re.sub(r'(defaultConfig\\s*\\{)', r'\\1\\n        minSdkVersion 23', s, count=1)
+            # Replace any Flutter/default min SDK declaration, regardless of Groovy or Kotlin DSL.
+            s, count = re.subn(r'(?m)^([ \\t]*minSdk(?:Version)?[ \\t]*(?:=[ \\t]*)?).*
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path('.')
+          models = {
+            'conversation.dart','group_info.dart','message.dart',
+            'message_receipt.dart','outbox_item.dart','privacy_settings.dart','profile.dart'
+          }
+          screens = {
+            'auth_gate.dart','chat_screen.dart','chats_screen.dart','home_screen.dart',
+            'sign_in_screen.dart'
+          }
+          local = {'outbox_database.dart'}
+          sources = sorted(root.glob('*.dart'))
+          for f in sources:
+            if f.name == 'main.dart':
+              target = Path('lib/main.dart')
+            elif f.name in models:
+              target = Path('lib/models') / f.name
+            elif f.name in screens:
+              target = Path('lib/screens') / f.name
+            elif f.name in local:
+              target = Path('lib/local') / f.name
+            else:
+              target = Path('lib/services') / f.name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            source = f.read_text()
+            if target.parent == Path('lib/services'):
+              source = source.replace("'local/outbox_database.dart'", "'../local/outbox_database.dart'")
+              source = source.replace('"local/outbox_database.dart"', '"../local/outbox_database.dart"')
+            if target == Path('lib/local/outbox_database.dart'):
+              source = source.replace("'../../models/outbox_item.dart'", "'../models/outbox_item.dart'")
+              source = source.replace('"../../models/outbox_item.dart"', '"../models/outbox_item.dart"')
+            target.write_text(source)
+          # Clean the three non-fatal analyzer findings before validation.
+          home = Path('lib/screens/home_screen.dart')
+          if home.exists():
+            lines = [line for line in home.read_text().splitlines() if line != "import 'package:firebase_auth/firebase_auth.dart';"]
+            home.write_text('\n'.join(lines) + '\n')
+          sender = Path('lib/services/outbox_sender.dart')
+          if sender.exists():
+            lines = [line for line in sender.read_text().splitlines() if line != "import '../models/outbox_item.dart';"]
+            sender.write_text('\n'.join(lines) + '\n')
+          profile = Path('lib/models/profile.dart')
+          if profile.exists():
+            profile.write_text(profile.read_text().replace('input.trim().length >= 1 && input.trim().length <= 60', 'input.trim().isNotEmpty && input.trim().length <= 60'))
+          # Remove flattened root copies after restoring them under lib/.
+          # Otherwise flutter analyze also analyzes duplicates with invalid relative imports.
+          for f in sources:
+            f.unlink()
+          Path('test/widget_test.dart').unlink(missing_ok=True)
+          print('Restored Dart source tree:')
+          for path in sorted(Path('lib').rglob('*.dart')):
+            print(path)
+          PY
+          cp google-services.json android/app/google-services.json
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('pubspec.yaml')
+          s=p.read_text()
+          if 'audioplayers:' not in s:
+            s=s.replace('  path: ^1.9.0','  path: ^1.9.0\n  audioplayers: ^6.1.0\n  video_player: ^2.9.2')
+          p.write_text(s)
+          PY
+      - name: Resolve Flutter packages
+        run: flutter pub get
+      - name: Analyze Dart source
+        run: flutter analyze
+      - name: Build debug APK
+        run: flutter build apk --debug
+      - name: Build optimized release APK
+        run: flutter build apk --release
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dejavu-debug-and-release-apks
+          path: |
+            build/app/outputs/flutter-apk/app-debug.apk
+            build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+# Triggered build refresh: 2026-11-29
+, r'\\g<1>23', s)
+            if count == 0:
+              match = re.search(r'(?m)^([ \\t]*defaultConfig[ \\t]*\\{)', s)
+              if not match:
+                raise SystemExit(f'Could not locate defaultConfig in {p}')
+              insert = match.group(1) + '\\n        minSdk = 23'
+              s = s[:match.start()] + insert + s[match.end():]
+            if not re.search(r'(?m)^\\s*minSdk(?:Version)?\\s*(?:=\\s*)?23\\s*
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path('.')
+          models = {
+            'conversation.dart','group_info.dart','message.dart',
+            'message_receipt.dart','outbox_item.dart','privacy_settings.dart','profile.dart'
+          }
+          screens = {
+            'auth_gate.dart','chat_screen.dart','chats_screen.dart','home_screen.dart',
+            'sign_in_screen.dart'
+          }
+          local = {'outbox_database.dart'}
+          sources = sorted(root.glob('*.dart'))
+          for f in sources:
+            if f.name == 'main.dart':
+              target = Path('lib/main.dart')
+            elif f.name in models:
+              target = Path('lib/models') / f.name
+            elif f.name in screens:
+              target = Path('lib/screens') / f.name
+            elif f.name in local:
+              target = Path('lib/local') / f.name
+            else:
+              target = Path('lib/services') / f.name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            source = f.read_text()
+            if target.parent == Path('lib/services'):
+              source = source.replace("'local/outbox_database.dart'", "'../local/outbox_database.dart'")
+              source = source.replace('"local/outbox_database.dart"', '"../local/outbox_database.dart"')
+            if target == Path('lib/local/outbox_database.dart'):
+              source = source.replace("'../../models/outbox_item.dart'", "'../models/outbox_item.dart'")
+              source = source.replace('"../../models/outbox_item.dart"', '"../models/outbox_item.dart"')
+            target.write_text(source)
+          # Clean the three non-fatal analyzer findings before validation.
+          home = Path('lib/screens/home_screen.dart')
+          if home.exists():
+            lines = [line for line in home.read_text().splitlines() if line != "import 'package:firebase_auth/firebase_auth.dart';"]
+            home.write_text('\n'.join(lines) + '\n')
+          sender = Path('lib/services/outbox_sender.dart')
+          if sender.exists():
+            lines = [line for line in sender.read_text().splitlines() if line != "import '../models/outbox_item.dart';"]
+            sender.write_text('\n'.join(lines) + '\n')
+          profile = Path('lib/models/profile.dart')
+          if profile.exists():
+            profile.write_text(profile.read_text().replace('input.trim().length >= 1 && input.trim().length <= 60', 'input.trim().isNotEmpty && input.trim().length <= 60'))
+          # Remove flattened root copies after restoring them under lib/.
+          # Otherwise flutter analyze also analyzes duplicates with invalid relative imports.
+          for f in sources:
+            f.unlink()
+          Path('test/widget_test.dart').unlink(missing_ok=True)
+          print('Restored Dart source tree:')
+          for path in sorted(Path('lib').rglob('*.dart')):
+            print(path)
+          PY
+          cp google-services.json android/app/google-services.json
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('pubspec.yaml')
+          s=p.read_text()
+          if 'audioplayers:' not in s:
+            s=s.replace('  path: ^1.9.0','  path: ^1.9.0\n  audioplayers: ^6.1.0\n  video_player: ^2.9.2')
+          p.write_text(s)
+          PY
+      - name: Resolve Flutter packages
+        run: flutter pub get
+      - name: Analyze Dart source
+        run: flutter analyze
+      - name: Build debug APK
+        run: flutter build apk --debug
+      - name: Build optimized release APK
+        run: flutter build apk --release
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dejavu-debug-and-release-apks
+          path: |
+            build/app/outputs/flutter-apk/app-debug.apk
+            build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+# Triggered build refresh: 2026-11-29
+, s):
+              raise SystemExit(f'Failed to set minSdk 23 in {p}')
             p.write_text(s)
-          for p in Path('android/app/src').rglob('AndroidManifest.xml'):
+            print(f'Configured {p}: minSdk 23')
+          # Strip uses-sdk overrides from every app manifest, including debug/profile overlays.
+          manifests = list(Path('android/app').rglob('AndroidManifest.xml'))
+          for p in manifests:
             s = p.read_text()
-            s = re.sub(r'\\s*<uses-sdk[^>]*/>', '', s)
-            s = s.replace('android:minSdkVersion="21"', 'android:minSdkVersion="23"')
+            s = re.sub(r'(?is)\\s*<uses-sdk\\b[^>]*/\\s*>', '', s)
+            s = re.sub(r'(?is)\\s*<uses-sdk\\b[^>]*>.*?</uses-sdk\\s*>', '', s)
             p.write_text(s)
+          remaining = []
+          for p in manifests:
+            if re.search(r'<uses-sdk\\b', p.read_text(), re.I):
+              remaining.append(str(p))
+          if remaining:
+            raise SystemExit('Manifest uses-sdk override remains: ' + ', '.join(remaining))
+          print('Manifest preflight passed; no uses-sdk overrides remain.')
           PY
           python3 - <<'PY'
           from pathlib import Path
