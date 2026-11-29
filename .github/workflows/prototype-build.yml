@@ -57,6 +57,16 @@ jobs:
               source = source.replace("'../../models/outbox_item.dart'", "'../models/outbox_item.dart'")
               source = source.replace('"../../models/outbox_item.dart"', '"../models/outbox_item.dart"')
             target.write_text(source)
+          # Clean the three non-fatal analyzer findings before validation.
+          home = Path('lib/screens/home_screen.dart')
+          if home.exists():
+            home.write_text(home.read_text().replace("import 'package:firebase_auth/firebase_auth.dart';\\n", ''))
+          sender = Path('lib/services/outbox_sender.dart')
+          if sender.exists():
+            sender.write_text(sender.read_text().replace("import '../models/outbox_item.dart';\\n", ''))
+          profile = Path('lib/models/profile.dart')
+          if profile.exists():
+            profile.write_text(profile.read_text().replace('input.trim().length >= 1 && input.trim().length <= 60', 'input.trim().isNotEmpty && input.trim().length <= 60'))
           # Remove flattened root copies after restoring them under lib/.
           # Otherwise flutter analyze also analyzes duplicates with invalid relative imports.
           for f in sources:
