@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "943074147045",
+    "project_id": "dejavu-94bc5",
+    "storage_bucket": "dejavu-94bc5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:943074147045:android:99f2a4d65febb114cab20c",
+        "android_client_info": {
+          "package_name": "com.dejavu.chat"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCT4YPv8fPrel57orbqKflo_WUG_apaEwc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

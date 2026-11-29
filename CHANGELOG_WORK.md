@@ -1,0 +1,35 @@
+# Work log - 29 Nov 2026
+
+- Added callable `removeContact`: authenticated, validates target, deletes only caller-owned contact and nested username-change alerts.
+- Updated Firestore rules to allow contact-owner local alias changes only (`localAlias`, `aliasUpdatedAt`); server-controlled contact identity fields remain protected.
+- Contact stream orders by `addedAt` rather than `displayName`, which is not guaranteed to exist on contact records.
+- These changes have not yet been validated against a live Firebase deployment or Flutter compiler.
+
+### Cloud CI hardening / outbox correction (Nov 29, 2026)
+- Fixed a Flutter SQLite outbox retry-now call that omitted the `outbox` table argument to `Database.update`, a source-level compile blocker.
+- Updated GitHub Actions to run strict Flutter analysis (no swallowed failures), compile the Firebase Functions TypeScript source, and then build the debug APK.
+- The workflow still requires the source to be pushed to a GitHub repository before a cloud runner can execute.
+
+- Static security/source review added explicit release blockers: callable App Check/rate-limits, direct-chat rule testing, group callable validation, username notification fan-out limits, quick-add abuse controls, media scanning/metadata integration, and an E2EE design. No runtime tests or compilation are claimed.
+
+## Nov 29, 2026 — Direct-chat flow and private index permissions
+- Replaced the chat-start dialog's prohibited public-user collection query with the callable username lookup, avoiding reliance on unrestricted user-profile reads.
+- Routed conversation creation through ConversationService so direct chat documents carry the expected `type: direct` metadata and deterministic membership validation.
+- Changed the conversation service to create/update only the signed-in user's private chat index; it no longer attempts client-side writes into the other participant's private index.
+- These source changes still require Flutter analysis and Firebase emulator/CI tests; they are not presented as compiled or runtime-verified.
+
+## 2026-11-29 — Outbox recovery integration
+- Chat screen now attempts queued-message synchronization at startup, when connectivity returns, on app resume, and on a 30-second cadence.
+- Synchronization is guarded against overlapping runs and uses the existing durable SQLite account-scoped queue and retry/backoff schedule.
+- This is source integration only; runtime behavior still requires a Flutter build and device/emulator validation.
+
+### Nov 29, 2026 — media message integration pass
+- Firestore message creation rules now admit a constrained media-message schema in addition to text messages, with sender, type, URL, size, caption, timestamp, and initial-state checks.
+- Media metadata publishing now verifies conversation membership in a transaction, writes the media message, and updates the conversation preview atomically.
+- This remains unverified against the Firebase Rules Emulator/device; URLs are client-submitted metadata and need stronger server/storage-object validation before release.
+
+## Security rules pass — account records and blocking (2026-11-29)
+- Denied direct client writes to device registration and cryptographic key collections pending trusted protocol/backend publication.
+- Constrained block-list creation to the owner, target UID, server timestamp, and optional note (max 120 chars); disallowed updates and self-blocking.
+- Hardened block-note truncation in client service.
+- Not emulator-verified; rules need Firebase Emulator tests and service-flow validation.

@@ -1,0 +1,23 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function member(chatId) {
+      return signedIn() && request.auth.uid in firestore.get(/databases/(default)/documents/conversations/$(chatId)).data.members;
+    }
+    function safeType() {
+      return request.resource.contentType.matches('image/.*') && request.resource.contentType != 'image/svg+xml'
+        || request.resource.contentType.matches('video/(mp4|webm)')
+        || request.resource.contentType.matches('audio/(mpeg|mp4|aac|ogg|wav|webm)')
+        || request.resource.contentType in ['application/pdf','text/plain','application/zip','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
+    }
+    match /conversations/{chatId}/{uid}/{fileId} {
+      allow read: if member(chatId);
+      allow create: if member(chatId) && signedIn() && uid == request.auth.uid && safeType()
+        && request.resource.size > 0 && request.resource.size <= 40 * 1024 * 1024;
+      allow update: if false;
+      allow delete: if signedIn() && uid == request.auth.uid;
+    }
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}

@@ -1,0 +1,173 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'dart:async';
+import '../services/message_outbox.dart';
+import '../services/outbox_sender.dart';
+import '../services/receipt_service.dart';
+import '../services/message_actions_service.dart';
+import '../services/chat_interaction_service.dart';
+import '../services/report_service.dart';
+
+class ChatScreen extends StatefulWidget {
+  final String chatId, title;
+  const ChatScreen({super.key, required this.chatId, required this.title});
+  @override State<ChatScreen> createState() => _ChatScreenState();
+}
+
+class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
+  final text = TextEditingController();
+  final scroll = ScrollController();
+  bool sending = false;
+  String? sendError;
+  final _outbox = MessageOutbox();
+  final _sender = OutboxSender();
+  final _receipts = ReceiptService();
+  final Set<String> _readMarked = <String>{};
+  final _actions = MessageActionsService();
+  final _interactions = ChatInteractionService();
+  final _reports = ReportService();
+  Map<String, dynamic>? _replyTo;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
+  Timer? _retryTimer;
+  bool _syncing = false;
+
+  @override void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _connectivitySub = Connectivity().onConnectivityChanged.listen((results) {
+      if (results.any((r) => r != ConnectivityResult.none)) _syncOutbox();
+    });
+    _retryTimer = Timer.periodic(const Duration(seconds: 30), (_) => _syncOutbox());
+    _syncOutbox();
+  }
+
+  @override void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _syncOutbox();
+  }
+
+  Future<void> _syncOutbox() async {
+    if (_syncing || FirebaseAuth.instance.currentUser == null) return;
+    _syncing = true;
+    try { await _sender.sendDue(batchSize: 20); } catch (_) {}
+    finally { _syncing = false; }
+  }
+
+  Future<void> send() async {
+    final body = text.text.trim();
+    if (body.isEmpty || sending) return;
+    if (body.length > 4000) { setState(() => sendError = 'Message is too long (maximum 4,000 characters).'); return; }
+    setState(() { sending = true; sendError = null; });
+    try {
+      final reply = _replyTo;
+      if (reply != null) {
+        await _interactions.reply(conversationId: widget.chatId, messageId: reply['id'] as String, text: body);
+        text.clear();
+        setState(() => _replyTo = null);
+      } else {
+        await _outbox.queueText(conversationId: widget.chatId, text: body);
+        text.clear();
+        // Persist first; transmission is attempted second. If it fails, it remains queued.
+        await _sender.sendDue();
+      }
+    } catch (e) {
+      setState(() => sendError = 'Message saved if queued, but sending failed. Please retry when connected.');
+    } finally { if (mounted) setState(() => sending = false); }
+  }
+
+  Future<void> _markVisibleMessagesRead(List<QueryDocumentSnapshot<Map<String,dynamic>>> docs) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    for (final doc in docs) {
+      if (doc.data()['senderId'] != uid && _readMarked.add(doc.id)) {
+        // The service is idempotent and never downgrades read to delivered.
+        try { await _receipts.markRead(widget.chatId, doc.id); } catch (_) { _readMarked.remove(doc.id); /* retry on later stream event */ }
+      }
+    }
+  }
+
+  Future<void> _messageMenu(String id, Map<String, dynamic> message, bool mine) async {
+    final body = message['text'] is String ? message['text'] as String : '';
+    final senderId = message['senderId'] is String ? message['senderId'] as String : '';
+    final choice = await showModalBottomSheet<String>(context: context, builder: (ctx) => SafeArea(
+      child: Wrap(children: [
+        ListTile(leading: const Icon(Icons.reply), title: const Text('Reply'), onTap: () => Navigator.pop(ctx, 'reply')),
+        ListTile(leading: const Icon(Icons.emoji_emotions_outlined), title: const Text('React'), onTap: () => Navigator.pop(ctx, 'react')),
+        if (mine) ListTile(leading: const Icon(Icons.edit), title: const Text('Edit'), onTap: () => Navigator.pop(ctx, 'edit')),
+        if (mine) ListTile(leading: const Icon(Icons.delete_outline), title: const Text('Delete'), onTap: () => Navigator.pop(ctx, 'delete')),
+        ListTile(leading: const Icon(Icons.push_pin_outlined), title: const Text('Pin / unpin'), onTap: () => Navigator.pop(ctx, 'pin')),
+        ListTile(leading: const Icon(Icons.copy), title: const Text('Copy'), onTap: () => Navigator.pop(ctx, 'copy')),
+        if (!mine) ListTile(leading: const Icon(Icons.flag_outlined), title: const Text('Report'), onTap: () => Navigator.pop(ctx, 'report')),
+      ]),
+    ));
+    if (!mounted || choice == null) return;
+    try {
+      switch (choice) {
+        case 'reply': setState(() => _replyTo = {'id': id, 'text': body, 'senderId': senderId}); break;
+        case 'copy': await Clipboard.setData(ClipboardData(text: body)); break;
+        case 'react':
+          final emoji = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(
+            title: const Text('React to message'), children: ['👍','❤️','😂','😮','😢','🙏'].map((e) => SimpleDialogOption(onPressed: () => Navigator.pop(ctx, e), child: Text(e, style: const TextStyle(fontSize: 26))).toList()));
+          if (emoji != null) await _interactions.toggleReaction(conversationId: widget.chatId, messageId: id, emoji: emoji); break;
+        case 'edit':
+          final controller = TextEditingController(text: body);
+          final edited = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(title: const Text('Edit message'), content: TextField(controller: controller, maxLength: 4000, maxLines: 4), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), TextButton(onPressed: () => Navigator.pop(ctx, controller.text), child: const Text('Save'))]));
+          controller.dispose(); if (edited != null) await _actions.edit(conversationId: widget.chatId, messageId: id, text: edited); break;
+        case 'delete':
+          final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(title: const Text('Delete message?'), content: const Text('This action may be irreversible.'), actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')), TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete'))]));
+          if (confirmed == true) await _actions.delete(conversationId: widget.chatId, messageId: id); break;
+        case 'pin': await _interactions.pin(conversationId: widget.chatId, messageId: id, pinned: message['pinned'] != true); break;
+        case 'report':
+          final reason = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(title: const Text('Report message'), children: ['spam','harassment','impersonation','scam','other'].map((r) => SimpleDialogOption(onPressed: () => Navigator.pop(ctx, r), child: Text(r))).toList()));
+          if (reason != null && senderId.isNotEmpty) await _reports.submit(targetUid: senderId, reason: reason, conversationId: widget.chatId, messageId: id); break;
+      }
+    } catch (_) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('That action could not be completed. Try again later.'))); }
+  }
+
+  @override void dispose() { WidgetsBinding.instance.removeObserver(this); _connectivitySub?.cancel(); _retryTimer?.cancel(); text.dispose(); scroll.dispose(); super.dispose(); }
+
+  @override Widget build(BuildContext context) {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return const Scaffold(body: Center(child: Text('Sign in to chat.')));
+    final stream = FirebaseFirestore.instance.collection('conversations').doc(widget.chatId)
+        .collection('messages').orderBy('createdAt', descending: true).limit(50).snapshots();
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.title)),
+      body: Column(children: [
+        Expanded(child: StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+          stream: stream,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) return const Center(child: Text('Unable to load messages.'));
+            if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+            final docs = snapshot.data!.docs;
+            _markVisibleMessagesRead(docs);
+            if (docs.isEmpty) return const Center(child: Text('Start the conversation.'));
+            return ListView.builder(reverse: true, itemCount: docs.length, itemBuilder: (context, i) {
+              final doc = docs[i]; final m = doc.data(); final mine = m['senderId'] == uid;
+              final body = m['text'] is String ? m['text'] as String : '';
+              return GestureDetector(onLongPress: () => _messageMenu(doc.id, m, mine),
+                child: Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                  child: Container(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    padding: const EdgeInsets.all(12), constraints: const BoxConstraints(maxWidth: 300),
+                    decoration: BoxDecoration(color: mine ? const Color(0xff135b75) : const Color(0xff172a3d), borderRadius: BorderRadius.circular(16)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      if (m['replyToText'] is String) Text('↪ ${m['replyToText']}', style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                      Text(body, style: const TextStyle(color: Colors.white)),
+                      if (m['pinned'] == true) const Icon(Icons.push_pin, size: 13, color: Colors.white70),
+                      if (mine) const Icon(Icons.check, size: 13, color: Colors.white70),
+                    ]))));
+            });
+          })),
+        if (sendError != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(sendError!, style: const TextStyle(color: Colors.orange))),
+        if (_replyTo != null) ListTile(dense: true, leading: const Icon(Icons.reply), title: Text('Replying: ${_replyTo!['text']}'), trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _replyTo = null))),
+        SafeArea(child: Padding(padding: const EdgeInsets.all(8), child: Row(children: [
+          Expanded(child: TextField(controller: text, minLines: 1, maxLines: 4,
+            decoration: const InputDecoration(hintText: 'Message', border: OutlineInputBorder()),
+            onChanged: (_) { if (sendError != null) setState(() => sendError = null); })),
+          IconButton(onPressed: sending ? null : send, icon: const Icon(Icons.send, color: Color(0xff13c6d8))),
+        ]))),
+      ]));
+  }
+}
