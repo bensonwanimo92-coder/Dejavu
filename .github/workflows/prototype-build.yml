@@ -1,4 +1,4 @@
-name: De~javu First Prototype APK
+name: De~javu Android APK Builds
 on:
   workflow_dispatch:
   push:
@@ -32,9 +32,14 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
         continue-on-error: true
-      - run: flutter build apk --debug
+      - name: Build debug APK
+        run: flutter build apk --debug
+      - name: Build optimized release APK
+        run: flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
-          name: dejavu-first-prototype
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: dejavu-debug-and-release-apks
+          path: |
+            build/app/outputs/flutter-apk/app-debug.apk
+            build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
