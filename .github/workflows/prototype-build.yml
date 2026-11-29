@@ -81,14 +81,20 @@ jobs:
           if gradle is None:
               raise SystemExit('Android app Gradle file missing')
           source = gradle.read_text()
-          # Flutter 3.27 scaffold uses minSdk = flutter.minSdkVersion (Kotlin DSL).
-          source, count = re.subn(r'(?m)^(\s*minSdk\s*=\s*)flutter\.minSdkVersion\s*$', r'\g<1>23', source)
-          if count == 0:
-              source, count = re.subn(r'(?m)^(\s*minSdkVersion\s+)flutter\.minSdkVersion\s*$', r'\g<1>23', source)
-          if count == 0:
-              source, count = re.subn(r'(?m)^(\s*minSdk(?:Version)?\s*=\s*)\d+\s*$', r'\g<1>23', source)
-          if count == 0:
+          lines = source.splitlines()
+          changed = False
+          for i, line in enumerate(lines):
+              if re.search(r'\\bminSdk(?:Version)?\\b', line) and not line.lstrip().startswith('//'):
+                  indent = line[:len(line) - len(line.lstrip())]
+                  if gradle.suffix == '.kts':
+                      lines[i] = indent + 'minSdk = 23'
+                  else:
+                      lines[i] = indent + 'minSdkVersion 23'
+                  changed = True
+                  break
+          if not changed:
               raise SystemExit('Could not locate minSdk declaration in ' + str(gradle))
+          source = '\\n'.join(lines) + '\\n'
           gradle.write_text(source)
           print('Set Android minSdk to 23 in', gradle)
           models = {'conversation.dart','group_info.dart','message.dart','message_receipt.dart','outbox_item.dart','privacy_settings.dart','profile.dart'}
