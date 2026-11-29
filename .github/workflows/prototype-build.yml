@@ -48,7 +48,7 @@ jobs:
           def insert_in_plugins_block(content, plugin_line, filename):
               lines = content.splitlines()
               for i, line in enumerate(lines):
-                  if line.strip() == 'plugins {':
+                  if line.strip().startswith('plugins') and '{' in line:
                       lines.insert(i + 1, plugin_line)
                       return '\\n'.join(lines) + '\\n'
               raise SystemExit('No plugins block found in ' + filename)
