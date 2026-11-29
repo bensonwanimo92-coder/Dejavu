@@ -25,20 +25,25 @@ jobs:
           flutter create --platforms=android --org com.dejavu --project-name dejavu .
           mkdir -p lib/models lib/screens lib/services lib/local android/app
           # Firebase Auth 23.x requires Android API 23 or newer.
+          # Set the Gradle default and remove any stale manifest-level API 21 override.
           python3 - <<'PY'
           from pathlib import Path
-          groovy = Path('android/app/build.gradle')
-          kotlin = Path('android/app/build.gradle.kts')
-          if groovy.exists():
-            s = groovy.read_text()
-            s = s.replace('minSdkVersion flutter.minSdkVersion', 'minSdkVersion 23')
-            groovy.write_text(s)
-          elif kotlin.exists():
-            s = kotlin.read_text()
-            s = s.replace('minSdk = flutter.minSdkVersion', 'minSdk = 23')
-            kotlin.write_text(s)
-          else:
+          import re
+          gradle_files = [p for p in (Path('android/app/build.gradle'), Path('android/app/build.gradle.kts')) if p.exists()]
+          if not gradle_files:
             raise SystemExit('Could not find Android app Gradle file')
+          for p in gradle_files:
+            s = p.read_text()
+            s = re.sub(r'minSdkVersion\\s+flutter\\.minSdkVersion', 'minSdkVersion 23', s)
+            s = re.sub(r'minSdk\\s*=\\s*flutter\\.minSdkVersion', 'minSdk = 23', s)
+            if 'minSdkVersion 23' not in s and 'minSdk = 23' not in s:
+              s = re.sub(r'(defaultConfig\\s*\\{)', r'\\1\\n        minSdkVersion 23', s, count=1)
+            p.write_text(s)
+          for p in Path('android/app/src').rglob('AndroidManifest.xml'):
+            s = p.read_text()
+            s = re.sub(r'\\s*<uses-sdk[^>]*/>', '', s)
+            s = s.replace('android:minSdkVersion="21"', 'android:minSdkVersion="23"')
+            p.write_text(s)
           PY
           python3 - <<'PY'
           from pathlib import Path
