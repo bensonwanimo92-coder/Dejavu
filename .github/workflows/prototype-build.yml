@@ -35,9 +35,9 @@ jobs:
           # Force the actual Kotlin Android plugin declaration to 2.1.0.
           # Do not assume Flutter's generated starter version is always 1.8.0.
           kotlin_pattern = re.compile(
-              r'(id\\s*\\(?\\s*["\\']org\\.jetbrains\\.kotlin\\.android["\\']\\s*\\)?\\s+version\\s+)["\\'][^"\\']+["\\']'
+              r'(id\s*\(?\s*["\']org\.jetbrains\.kotlin\.android["\']\s*\)?\s+version\s+)["\'][^"\']+["\']'
           )
-          settings_text, kotlin_matches = kotlin_pattern.subn(r'\\g<1>"2.1.0"', settings_text)
+          settings_text, kotlin_matches = kotlin_pattern.subn(r'\g<1>"2.1.0"', settings_text)
           if kotlin_matches != 1:
               raise SystemExit(
                   'Expected exactly one org.jetbrains.kotlin.android plugin version in '
@@ -45,9 +45,9 @@ jobs:
               )
           # Kotlin 2.1 requires a compatible Android Gradle Plugin baseline.
           agp_pattern = re.compile(
-              r'(id\\s*\\(?\\s*["\\']com\\.android\\.application["\\']\\s*\\)?\\s+version\\s+)["\\'][^"\\']+["\\']'
+              r'(id\s*\(?\s*["\']com\.android\.application["\']\s*\)?\s+version\s+)["\'][^"\']+["\']'
           )
-          settings_text, agp_matches = agp_pattern.subn(r'\\g<1>"8.6.1"', settings_text)
+          settings_text, agp_matches = agp_pattern.subn(r'\g<1>"8.6.1"', settings_text)
           if agp_matches != 1:
               raise SystemExit(
                   'Expected exactly one com.android.application plugin version in '
