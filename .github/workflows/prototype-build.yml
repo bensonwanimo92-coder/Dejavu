@@ -45,19 +45,24 @@ jobs:
                           lines[i] = prefix + 'version "2.1.0"' + parts[2]
           settings_text = '\\n'.join(lines) + '\\n'
           app_text = app.read_text()
+          def insert_in_plugins_block(content, plugin_line, filename):
+              lines = content.splitlines()
+              for i, line in enumerate(lines):
+                  if line.strip() == 'plugins {':
+                      lines.insert(i + 1, plugin_line)
+                      return '\\n'.join(lines) + '\\n'
+              raise SystemExit('No plugins block found in ' + filename)
+
           if 'com.google.gms.google-services' not in settings_text:
-              if settings.suffix == '.kts':
-                  line = '    id("com.google.gms.google-services") version "4.4.2" apply false'
-              else:
-                  line = '    id "com.google.gms.google-services" version "4.4.2" apply false'
-              settings_text, n = re.subn(r'(?m)^plugins\s*\{', lambda m: m.group(0) + '\n' + line, settings_text, count=1)
-              if n != 1:
-                  raise SystemExit('Could not add Google Services plugin to settings')
+              line = ('    id("com.google.gms.google-services") version "4.4.2" apply false'
+                      if settings.suffix == '.kts' else
+                      '    id "com.google.gms.google-services" version "4.4.2" apply false')
+              settings_text = insert_in_plugins_block(settings_text, line, str(settings))
           if 'com.google.gms.google-services' not in app_text:
-              line = '    id("com.google.gms.google-services")' if app.suffix == '.kts' else '    id "com.google.gms.google-services"'
-              app_text, n = re.subn(r'(?m)^plugins\s*\{', lambda m: m.group(0) + '\n' + line, app_text, count=1)
-              if n != 1:
-                  raise SystemExit('Could not apply Google Services plugin to app')
+              line = ('    id("com.google.gms.google-services")'
+                      if app.suffix == '.kts' else
+                      '    id "com.google.gms.google-services"')
+              app_text = insert_in_plugins_block(app_text, line, str(app))
           # Normalize the generated Android identity to the Firebase-registered package.
           app_text = app_text.replace('com.dejavu.dejavu', 'com.dejavu.chat')
           app_text = app_text.replace('com.example.dejavu', 'com.dejavu.chat')
