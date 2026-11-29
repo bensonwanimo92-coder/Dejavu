@@ -24,6 +24,22 @@ jobs:
         run: |
           flutter create --platforms=android --org com.dejavu --project-name dejavu .
           mkdir -p lib/models lib/screens lib/services lib/local android/app
+          # Firebase Auth 23.x requires Android API 23 or newer.
+          python3 - <<'PY'
+          from pathlib import Path
+          groovy = Path('android/app/build.gradle')
+          kotlin = Path('android/app/build.gradle.kts')
+          if groovy.exists():
+            s = groovy.read_text()
+            s = s.replace('minSdkVersion flutter.minSdkVersion', 'minSdkVersion 23')
+            groovy.write_text(s)
+          elif kotlin.exists():
+            s = kotlin.read_text()
+            s = s.replace('minSdk = flutter.minSdkVersion', 'minSdk = 23')
+            kotlin.write_text(s)
+          else:
+            raise SystemExit('Could not find Android app Gradle file')
+          PY
           python3 - <<'PY'
           from pathlib import Path
           root = Path('.')
