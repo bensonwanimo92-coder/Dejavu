@@ -126,7 +126,7 @@ service cloud.firestore {
         }
       }
     }
-    // Group metadata and membership are written by trusted backend functions.
+    match /moments/{momentId} {\n      allow read: if signedIn();\n      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.keys().hasOnly(['uid','kind','mediaUrl','text','createdAt','expiresAt','views']) && request.resource.data.kind in ['photo','video','text'] && request.resource.data.expiresAt is timestamp && request.resource.data.expiresAt > request.time && request.resource.data.expiresAt <= request.time + duration.value(24, 'h') && (request.resource.data.kind == 'text' ? request.resource.data.text is string && request.resource.data.text.size() <= 600 : request.resource.data.mediaUrl is string);\n      allow update: if signedIn() && resource.data.uid == request.auth.uid;\n      allow delete: if signedIn() && resource.data.uid == request.auth.uid;\n    }\n    // Group metadata and membership are written by trusted backend functions.
     match /groups/{groupId} { allow read: if signedIn() && request.auth.uid in resource.data.members; allow write: if false; }
     match /{document=**} { allow read, write: if false; }
   }
