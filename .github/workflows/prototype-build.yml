@@ -89,7 +89,7 @@ jobs:
           gradle.write_text(source)
           print('Set Android minSdk to 23 in', gradle)
           models = {'conversation.dart','group_info.dart','message.dart','message_receipt.dart','outbox_item.dart','privacy_settings.dart','profile.dart'}
-          screens = {'auth_gate.dart','chat_screen.dart','chats_screen.dart','home_screen.dart','sign_in_screen.dart','profile_setup_screen.dart'}
+          screens = {'auth_gate.dart','chat_screen.dart','chats_screen.dart','home_screen.dart','sign_in_screen.dart','profile_setup_screen.dart','moments_screen.dart','settings_screen.dart','profile_editor_screen.dart'}
           local = {'outbox_database.dart'}
           root = Path('.')
           sources = sorted(root.glob('*.dart'))
@@ -137,6 +137,8 @@ jobs:
           # Add playback dependencies required by the current media UI source.
           pubspec = Path('pubspec.yaml')
           s = pubspec.read_text()
+          if 'image_picker:' not in s:
+              s = s.replace('  path: ^1.9.0', '  path: ^1.9.0\n  image_picker: ^1.1.2')
           if 'audioplayers:' not in s:
               s = s.replace('  path: ^1.9.0', '  path: ^1.9.0\n  audioplayers: ^6.1.0\n  video_player: ^2.9.2')
           if 'flutter_launcher_icons:' not in s:
