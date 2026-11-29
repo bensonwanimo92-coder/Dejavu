@@ -36,7 +36,7 @@ jobs:
           lines = settings_text.splitlines()
           for i, line in enumerate(lines):
               if 'org.jetbrains.kotlin.android' in line and 'version' in line:
-                  lines[i] = re.sub(r'version\\s+["\\'][^"\\']+["\\']', 'version "2.1.0"', line)
+              lines[i] = re.sub(r'version\\s+"[^"]+"', 'version "2.1.0"', line)
           settings_text = '\\n'.join(lines) + '\\n'
           app_text = app.read_text()
           if 'com.google.gms.google-services' not in settings_text:
