@@ -32,36 +32,22 @@ jobs:
           if settings is None or app is None:
               raise SystemExit('Android Gradle settings/app file missing')
           settings_text = settings.read_text()
-          # Upgrade Kotlin plugin using simple string operations (no regex).
-          lines = settings_text.splitlines()
-          for i, line in enumerate(lines):
-              if 'org.jetbrains.kotlin.android' in line and 'version' in line:
-                  prefix, marker, rest = line.partition('version')
-                  if marker:
-                      rest = rest.strip()
-                      quote = '"' if '"' in rest else "'"
-                      parts = rest.split(quote)
-                      if len(parts) >= 3:
-                          lines[i] = prefix + 'version "2.1.0"' + parts[2]
-          settings_text = '\\n'.join(lines) + '\\n'
+          # Upgrade Kotlin plugin if declared in settings.
+          settings_text = settings_text.replace('version "1.8.0"', 'version "2.1.0"')
+          settings_text = settings_text.replace("version '1.8.0'", "version '2.1.0'")
           app_text = app.read_text()
           def insert_in_plugins_block(content, plugin_line, filename):
               lines = content.splitlines()
               for i, line in enumerate(lines):
-                  if line.strip().startswith('plugins') and '{' in line:
+                  if line.strip() == 'plugins {':
                       lines.insert(i + 1, plugin_line)
                       return '\\n'.join(lines) + '\\n'
               raise SystemExit('No plugins block found in ' + filename)
-
-          if 'com.google.gms.google-services' not in settings_text:
-              line = ('    id("com.google.gms.google-services") version "4.4.2" apply false'
-                      if settings.suffix == '.kts' else
-                      '    id "com.google.gms.google-services" version "4.4.2" apply false')
-              settings_text = insert_in_plugins_block(settings_text, line, str(settings))
+          # Apply Google Services plugin with its version directly in the app plugin block.
           if 'com.google.gms.google-services' not in app_text:
-              line = ('    id("com.google.gms.google-services")'
+              line = ('    id("com.google.gms.google-services") version "4.4.2"'
                       if app.suffix == '.kts' else
-                      '    id "com.google.gms.google-services"')
+                      '    id "com.google.gms.google-services" version "4.4.2"')
               app_text = insert_in_plugins_block(app_text, line, str(app))
           # Normalize the generated Android identity to the Firebase-registered package.
           app_text = app_text.replace('com.dejavu.dejavu', 'com.dejavu.chat')
