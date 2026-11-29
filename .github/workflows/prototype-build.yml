@@ -139,6 +139,12 @@ jobs:
           s = pubspec.read_text()
           if 'audioplayers:' not in s:
               s = s.replace('  path: ^1.9.0', '  path: ^1.9.0\n  audioplayers: ^6.1.0\n  video_player: ^2.9.2')
+          if 'flutter_launcher_icons:' not in s:
+              if 'dev_dependencies:\n' in s:
+                  s = s.replace('dev_dependencies:\n', 'dev_dependencies:\n  flutter_launcher_icons: ^0.14.3\n', 1)
+              else:
+                  s += '\\ndev_dependencies:\\n  flutter_launcher_icons: ^0.14.3\\n'
+              s += '\\nflutter_launcher_icons:\\n  android: true\\n  image_path: assets/dejavu_icon.png\\n  adaptive_icon_background: "#05051f"\\n  adaptive_icon_foreground: assets/dejavu_icon.png\\n'
           pubspec.write_text(s)
           if not Path('google-services.json').exists():
               raise SystemExit('google-services.json missing from repository root')
@@ -148,8 +154,18 @@ jobs:
           PY
           echo '--- minSdk verification ---'
           grep -nE 'minSdk|uses-sdk' android/app/build.gradle* android/app/src/*/AndroidManifest.xml || true
+      - name: Generate De~javu launcher icon
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y imagemagick
+          mkdir -p assets
+          convert -background none assets/dejavu_icon.svg -resize 1024x1024 assets/dejavu_icon.png
       - name: Resolve Flutter packages
         run: flutter pub get
+      - name: Apply Android launcher icon
+        run: dart run flutter_launcher_icons
       - name: Analyze Dart source
         run: flutter analyze
       - name: Build release APK
