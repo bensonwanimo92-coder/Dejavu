@@ -32,11 +32,17 @@ jobs:
           if settings is None or app is None:
               raise SystemExit('Android Gradle settings/app file missing')
           settings_text = settings.read_text()
-          # Upgrade Kotlin plugin for mobile_scanner's Kotlin 2.1 metadata.
+          # Upgrade Kotlin plugin using simple string operations (no regex).
           lines = settings_text.splitlines()
           for i, line in enumerate(lines):
               if 'org.jetbrains.kotlin.android' in line and 'version' in line:
-              lines[i] = re.sub(r'version\s+"[^"]+"', 'version "2.1.0"', line)
+                  prefix, marker, rest = line.partition('version')
+                  if marker:
+                      rest = rest.strip()
+                      quote = '"' if '"' in rest else "'"
+                      parts = rest.split(quote)
+                      if len(parts) >= 3:
+                          lines[i] = prefix + 'version "2.1.0"' + parts[2]
           settings_text = '\\n'.join(lines) + '\\n'
           app_text = app.read_text()
           if 'com.google.gms.google-services' not in settings_text:
