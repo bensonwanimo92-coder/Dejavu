@@ -41,7 +41,7 @@ jobs:
               for i, line in enumerate(lines):
                   if line.strip() == 'plugins {':
                       lines.insert(i + 1, plugin_line)
-                      return '\\n'.join(lines) + '\\n'
+                      return '\n'.join(lines) + '\n'
               raise SystemExit('No plugins block found in ' + filename)
           # Apply Google Services plugin with its version directly in the app plugin block.
           if 'com.google.gms.google-services' not in app_text:
@@ -84,7 +84,7 @@ jobs:
           lines = source.splitlines()
           changed = False
           for i, line in enumerate(lines):
-              if re.search(r'\\bminSdk(?:Version)?\\b', line) and not line.lstrip().startswith('//'):
+              if re.search(r'\bminSdk(?:Version)?\b', line) and not line.lstrip().startswith('//'):
                   indent = line[:len(line) - len(line.lstrip())]
                   if gradle.suffix == '.kts':
                       lines[i] = indent + 'minSdk = 23'
@@ -94,7 +94,7 @@ jobs:
                   break
           if not changed:
               raise SystemExit('Could not locate minSdk declaration in ' + str(gradle))
-          source = '\\n'.join(lines) + '\\n'
+          source = '\n'.join(lines) + '\n'
           gradle.write_text(source)
           print('Set Android minSdk to 23 in', gradle)
           models = {'conversation.dart','group_info.dart','message.dart','message_receipt.dart','outbox_item.dart','privacy_settings.dart','profile.dart'}
