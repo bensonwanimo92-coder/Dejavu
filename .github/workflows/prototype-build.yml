@@ -10,39 +10,50 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install compatible Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.27.4'
           channel: stable
-      - name: Reconstruct Flutter project layout
+      - name: Generate Android Flutter scaffold and restore source tree
         shell: bash
         run: |
-          mkdir -p lib/models lib/screens lib/services lib/local
+          flutter create --platforms=android --org com.dejavu --project-name dejavu .
+          mkdir -p lib/models lib/screens lib/services lib/local android/app
           python3 - <<'PY'
           from pathlib import Path
           root = Path('.')
           models = {
-            'conversation.dart','group_info.dart','message.dart','message_outbox.dart',
+            'conversation.dart','group_info.dart','message.dart',
             'message_receipt.dart','outbox_item.dart','privacy_settings.dart','profile.dart'
           }
           screens = {
             'auth_gate.dart','chat_screen.dart','chats_screen.dart','home_screen.dart',
             'sign_in_screen.dart'
           }
+          local = {'outbox_database.dart'}
           for f in root.glob('*.dart'):
-            if f.name in models:
+            if f.name == 'main.dart':
+              target = Path('lib/main.dart')
+            elif f.name in models:
               target = Path('lib/models') / f.name
             elif f.name in screens:
               target = Path('lib/screens') / f.name
-            elif f.name == 'outbox_database.dart':
+            elif f.name in local:
               target = Path('lib/local') / f.name
             else:
               target = Path('lib/services') / f.name
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(f.read_bytes())
+            source = f.read_text()
+            if target.parent == Path('lib/services'):
+              source = source.replace("'local/outbox_database.dart'", "'../local/outbox_database.dart'")
+              source = source.replace('"local/outbox_database.dart"', '"../local/outbox_database.dart"')
+            target.write_text(source)
           PY
-          flutter create --platforms=android --org com.dejavu --project-name dejavu .
-          mkdir -p android/app
           cp google-services.json android/app/google-services.json
           python3 - <<'PY'
           from pathlib import Path
@@ -51,20 +62,11 @@ jobs:
           if 'audioplayers:' not in s:
             s=s.replace('  path: ^1.9.0','  path: ^1.9.0\n  audioplayers: ^6.1.0\n  video_player: ^2.9.2')
           p.write_text(s)
-          settings=Path('android/settings.gradle')
-          if not settings.exists():
-            settings=Path('android/settings.gradle.kts')
-          if settings.exists():
-            s=settings.read_text()
-            if 'google()' not in s:
-              s=s.replace('repositories {','repositories {\n        google()\n        mavenCentral()')
-            settings.write_text(s)
           PY
       - name: Resolve Flutter packages
         run: flutter pub get
       - name: Analyze Dart source
         run: flutter analyze
-        continue-on-error: true
       - name: Build debug APK
         run: flutter build apk --debug
       - name: Build optimized release APK
