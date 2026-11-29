@@ -1,0 +1,40 @@
+name: De~javu First Prototype APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Reconstruct Flutter layout from flattened repository
+        shell: bash
+        run: |
+          mkdir -p lib
+          for f in *.dart; do [ -f "$f" ] && cp "$f" lib/; done
+          mkdir -p android/app
+          cp google-services.json android/app/google-services.json
+          flutter create --platforms=android --org com.dejavu --project-name dejavu .
+          cp google-services.json android/app/google-services.json
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('pubspec.yaml')
+          s=p.read_text()
+          s=s.replace('  path: ^1.9.0','  path: ^1.9.0\n  audioplayers: ^6.1.0\n  video_player: ^2.9.2')
+          p.write_text(s)
+          PY
+      - run: flutter pub get
+      - run: flutter analyze
+        continue-on-error: true
+      - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dejavu-first-prototype
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 14
