@@ -67,6 +67,23 @@ jobs:
                   text = text.replace("'../../models/outbox_item.dart'", "'../models/outbox_item.dart'")
                   text = text.replace('"../../models/outbox_item.dart"', '"../models/outbox_item.dart"')
               target.write_text(text)
+          # Resolve the three analyzer findings verified in Build #20.
+          home = Path('lib/screens/home_screen.dart')
+          if home.exists():
+              lines = [line for line in home.read_text().splitlines()
+                       if line.strip() != "import 'package:firebase_auth/firebase_auth.dart';"]
+              home.write_text('\n'.join(lines) + '\n')
+          sender = Path('lib/services/outbox_sender.dart')
+          if sender.exists():
+              lines = [line for line in sender.read_text().splitlines()
+                       if line.strip() != "import '../models/outbox_item.dart';"]
+              sender.write_text('\n'.join(lines) + '\n')
+          profile = Path('lib/models/profile.dart')
+          if profile.exists():
+              s = profile.read_text()
+              s = s.replace('input.trim().length >= 1 && input.trim().length <= 60',
+                            'input.trim().isNotEmpty && input.trim().length <= 60')
+              profile.write_text(s)
           # Drop root-level flattened copies so the analyzer only sees restored lib sources.
           for f in sources:
               f.unlink()
