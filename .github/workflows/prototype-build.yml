@@ -56,9 +56,12 @@ jobs:
               source = source.replace("'../../models/outbox_item.dart'", "'../models/outbox_item.dart'")
               source = source.replace('"../../models/outbox_item.dart"', '"../models/outbox_item.dart"')
             target.write_text(source)
-          # The Flutter template test targets MyApp; this app entry point is DeJavuApp.
+          # Remove flattened root copies after restoring them under lib/.
+          # Otherwise flutter analyze also analyzes duplicates with invalid relative imports.
+          for f in sources:
+            f.unlink()
           Path('test/widget_test.dart').unlink(missing_ok=True)
-          print('Restored Dart files:')
+          print('Restored Dart source tree:')
           for path in sorted(Path('lib').rglob('*.dart')):
             print(path)
           PY
