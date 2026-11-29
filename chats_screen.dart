@@ -156,6 +156,13 @@ class _NewChatDialogState extends State<_NewChatDialog> {
         ),
         actions: [
           TextButton(
+            onPressed: _busy ? null : () {
+              Navigator.pop(context);
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const ContactQrScreen()));
+            },
+            child: const Text('Scan QR'),
+          ),
+          TextButton(
             onPressed: _busy ? null : () => Navigator.pop(context),
             child: const Text('Cancel'),
           ),
