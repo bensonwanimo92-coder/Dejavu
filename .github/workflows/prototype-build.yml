@@ -34,8 +34,22 @@ jobs:
             raise SystemExit('Could not find Android app Gradle file')
           for p in gradle_files:
             s = p.read_text()
-            # Replace any Flutter/default min SDK declaration, regardless of Groovy or Kotlin DSL.
-            s, count = re.subn(r'(?m)^([ \\t]*minSdk(?:Version)?[ \\t]*(?:=[ \\t]*)?).*
+            s = s.replace('minSdk = flutter.minSdkVersion', 'minSdk = 23')
+            s = s.replace('minSdkVersion flutter.minSdkVersion', 'minSdkVersion 23')
+            if 'minSdk = 23' not in s and 'minSdkVersion 23' not in s:
+              raise SystemExit(f'Could not enforce minSdk 23 in {p}')
+            p.write_text(s)
+            print(f'Configured {p} for API 23')
+          manifests = list(Path('android/app').rglob('AndroidManifest.xml'))
+          for p in manifests:
+            s = p.read_text()
+            s = re.sub(r'<uses-sdk[^>]*/>', '', s)
+            s = s.replace('android:minSdkVersion="21"', 'android:minSdkVersion="23"')
+            p.write_text(s)
+          leftovers = [str(p) for p in manifests if '<uses-sdk' in p.read_text()]
+          if leftovers:
+            raise SystemExit('Unexpected uses-sdk manifest override: ' + ', '.join(leftovers))
+          print('Android min SDK preflight passed.')
           PY
           python3 - <<'PY'
           from pathlib import Path
