@@ -36,7 +36,7 @@ jobs:
             'sign_in_screen.dart'
           }
           local = {'outbox_database.dart'}
-          for f in root.glob('*.dart'):
+          for f in sorted(root.glob('*.dart')):
             if f.name == 'main.dart':
               target = Path('lib/main.dart')
             elif f.name in models:
@@ -52,7 +52,15 @@ jobs:
             if target.parent == Path('lib/services'):
               source = source.replace("'local/outbox_database.dart'", "'../local/outbox_database.dart'")
               source = source.replace('"local/outbox_database.dart"', '"../local/outbox_database.dart"')
+            if target == Path('lib/local/outbox_database.dart'):
+              source = source.replace("'../../models/outbox_item.dart'", "'../models/outbox_item.dart'")
+              source = source.replace('"../../models/outbox_item.dart"', '"../models/outbox_item.dart"')
             target.write_text(source)
+          # The Flutter template test targets MyApp; this app entry point is DeJavuApp.
+          Path('test/widget_test.dart').unlink(missing_ok=True)
+          print('Restored Dart files:')
+          for path in sorted(Path('lib').rglob('*.dart')):
+            print(path)
           PY
           cp google-services.json android/app/google-services.json
           python3 - <<'PY'
