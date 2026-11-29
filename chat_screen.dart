@@ -109,7 +109,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         case 'copy': await Clipboard.setData(ClipboardData(text: body)); break;
         case 'react':
           final emoji = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(
-            title: const Text('React to message'), children: ['👍','❤️','😂','😮','😢','🙏'].map((e) => SimpleDialogOption(onPressed: () => Navigator.pop(ctx, e), child: Text(e, style: const TextStyle(fontSize: 26))).toList()));
+            title: const Text('React to message'), children: ['👍','❤️','😂','😮','😢','🙏'].map((e) => SimpleDialogOption(onPressed: () => Navigator.pop(ctx, e), child: Text(e, style: const TextStyle(fontSize: 26)))).toList()));
           if (emoji != null) await _interactions.toggleReaction(conversationId: widget.chatId, messageId: id, emoji: emoji); break;
         case 'edit':
           final controller = TextEditingController(text: body);
