@@ -93,7 +93,7 @@ jobs:
           if len(url_lines) != 1:
               raise SystemExit('Expected exactly one Gradle distributionUrl, found ' + str(len(url_lines)))
           wrapper_lines[url_lines[0]] = 'distributionUrl=https\\://services.gradle.org/distributions/gradle-8.10.2-all.zip'
-          wrapper_text = '\\n'.join(wrapper_lines) + '\\n'
+          wrapper_text = '\n'.join(wrapper_lines) + '\n'
           if 'gradle-8.10.2-all.zip' not in wrapper_text:
               raise SystemExit('Could not set Gradle wrapper to 8.10.2')
           wrapper.write_text(wrapper_text)
