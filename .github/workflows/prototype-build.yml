@@ -46,12 +46,17 @@ jobs:
               app_text, n = re.subn(r'(?m)^plugins\s*\{', lambda m: m.group(0) + '\n' + line, app_text, count=1)
               if n != 1:
                   raise SystemExit('Could not apply Google Services plugin to app')
+          # Normalize the generated Android identity to the Firebase-registered package.
+          app_text = app_text.replace('com.dejavu.dejavu', 'com.dejavu.chat')
+          app_text = app_text.replace('com.example.dejavu', 'com.dejavu.chat')
           if app.suffix == '.kts':
               app_text = re.sub(r'namespace\s*=\s*"[^"]+"', 'namespace = "com.dejavu.chat"', app_text)
               app_text = re.sub(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.dejavu.chat"', app_text)
           else:
               app_text = re.sub(r'namespace\s+"[^"]+"', 'namespace "com.dejavu.chat"', app_text)
               app_text = re.sub(r'applicationId\s+"[^"]+"', 'applicationId "com.dejavu.chat"', app_text)
+          if 'com.dejavu.dejavu' in app_text or 'com.example.dejavu' in app_text:
+              raise SystemExit('Generated Android package ID was not normalized')
           settings.write_text(settings_text)
           app.write_text(app_text)
           # Keep the Kotlin entry point package aligned with Firebase's registered Android app.
