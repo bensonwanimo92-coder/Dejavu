@@ -89,7 +89,7 @@ jobs:
           gradle.write_text(source)
           print('Set Android minSdk to 23 in', gradle)
           models = {'conversation.dart','group_info.dart','message.dart','message_receipt.dart','outbox_item.dart','privacy_settings.dart','profile.dart'}
-          screens = {'auth_gate.dart','chat_screen.dart','chats_screen.dart','home_screen.dart','sign_in_screen.dart'}
+          screens = {'auth_gate.dart','chat_screen.dart','chats_screen.dart','home_screen.dart','sign_in_screen.dart','profile_setup_screen.dart'}
           local = {'outbox_database.dart'}
           root = Path('.')
           sources = sorted(root.glob('*.dart'))
