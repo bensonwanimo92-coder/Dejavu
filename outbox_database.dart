@@ -1,6 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
-import '../../models/outbox_item.dart';
+import '../models/outbox_item.dart';
 
 /// SQLite outbox persistence. Each row belongs to a Firebase account UID.
 /// This service does not automatically transmit messages or contain credentials.
