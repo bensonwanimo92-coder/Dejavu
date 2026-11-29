@@ -38,20 +38,20 @@ jobs:
                   line = '    id("com.google.gms.google-services") version "4.4.2" apply false'
               else:
                   line = '    id "com.google.gms.google-services" version "4.4.2" apply false'
-              settings_text, n = re.subn(r'(?m)^plugins\\s*\\{', lambda m: m.group(0) + '\\n' + line, settings_text, count=1)
+              settings_text, n = re.subn(r'(?m)^plugins\s*\{', lambda m: m.group(0) + '\\n' + line, settings_text, count=1)
               if n != 1:
                   raise SystemExit('Could not add Google Services plugin to settings')
           if 'com.google.gms.google-services' not in app_text:
               line = '    id("com.google.gms.google-services")' if app.suffix == '.kts' else '    id "com.google.gms.google-services"'
-              app_text, n = re.subn(r'(?m)^plugins\\s*\\{', lambda m: m.group(0) + '\\n' + line, app_text, count=1)
+              app_text, n = re.subn(r'(?m)^plugins\s*\{', lambda m: m.group(0) + '\\n' + line, app_text, count=1)
               if n != 1:
                   raise SystemExit('Could not apply Google Services plugin to app')
           if app.suffix == '.kts':
-              app_text = re.sub(r'namespace\\s*=\\s*"[^"]+"', 'namespace = "com.dejavu.chat"', app_text)
-              app_text = re.sub(r'applicationId\\s*=\\s*"[^"]+"', 'applicationId = "com.dejavu.chat"', app_text)
+              app_text = re.sub(r'namespace\s*=\s*"[^"]+"', 'namespace = "com.dejavu.chat"', app_text)
+              app_text = re.sub(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.dejavu.chat"', app_text)
           else:
-              app_text = re.sub(r'namespace\\s+"[^"]+"', 'namespace "com.dejavu.chat"', app_text)
-              app_text = re.sub(r'applicationId\\s+"[^"]+"', 'applicationId "com.dejavu.chat"', app_text)
+              app_text = re.sub(r'namespace\s+"[^"]+"', 'namespace "com.dejavu.chat"', app_text)
+              app_text = re.sub(r'applicationId\s+"[^"]+"', 'applicationId "com.dejavu.chat"', app_text)
           settings.write_text(settings_text)
           app.write_text(app_text)
           # Keep the Kotlin entry point package aligned with Firebase's registered Android app.
