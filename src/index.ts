@@ -54,10 +54,10 @@ export default {
     const contentType = request.headers.get('X-Content-Type') || '';
     const declaredHeader = request.headers.get('Content-Length');
     const declaredSize = declaredHeader ? Number(declaredHeader) : 0;
-    const allowed = new Set(['image/jpeg', 'image/png', 'image/webp', 'video/mp4']);
-    if (!['profiles', 'moments'].includes(scope)) return json({ error: 'Unsupported media scope' }, 400, env);
+    const allowed = new Set(['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm', 'audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/ogg', 'audio/wav', 'audio/webm', 'application/pdf', 'text/plain', 'application/zip', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+    if (!['profiles', 'moments', 'conversations'].includes(scope)) return json({ error: 'Unsupported media scope' }, 400, env);
     if (!allowed.has(contentType)) return json({ error: 'Unsupported media type' }, 415, env);
-    const maxBytes = scope === 'profiles' ? 5 * 1024 * 1024 : 30 * 1024 * 1024;
+    const maxBytes = scope === 'profiles' ? 5 * 1024 * 1024 : scope === 'moments' ? 30 * 1024 * 1024 : 40 * 1024 * 1024;
     if (declaredHeader && (!Number.isFinite(declaredSize) || declaredSize < 1 || declaredSize > maxBytes)) return json({ error: 'Media size limit exceeded' }, 413, env);
     if (!request.body) return json({ error: 'Empty upload' }, 400, env);
     const bytes = await request.arrayBuffer();
@@ -65,7 +65,7 @@ export default {
     if (!env.MEDIA_PUBLIC_BASE_URL) return json({ error: 'R2 public media domain is not configured' }, 503, env);
     const ext = contentType === 'image/jpeg' ? 'jpg' : contentType.split('/')[1];
     const key = scope + '/' + uid + '/' + crypto.randomUUID() + '.' + ext;
-    await env.MEDIA_BUCKET.put(key, bytes, { httpMetadata: { contentType }, customMetadata: { ownerUid: uid, scope } });
+    await env.MEDIA_BUCKET.put(key, bytes, { httpMetadata: { contentType }, customMetadata: { ownerUid: uid, scope, ...(scope === 'conversations' ? { conversationId } : {}) } });
     const base = env.MEDIA_PUBLIC_BASE_URL.replace(/\/$/, '');
     return json({ key, url: base + '/' + key, bytes: bytes.byteLength }, 201, env);
   },
