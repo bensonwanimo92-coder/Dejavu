@@ -13,7 +13,7 @@ const cors = (env: Env) => ({
   'Access-Control-Max-Age': '86400',
 });
 async function authenticatedUid(request: Request, env: Env): Promise<string | null> {
-  const token = request.headers.get('Authorization')?.replace(/^Bearer\\s+/i, '');
+  const token = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
   if (!token || !env.FIREBASE_WEB_API_KEY) return null;
   const response = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + env.FIREBASE_WEB_API_KEY, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: token }),
@@ -66,7 +66,7 @@ export default {
     const ext = contentType === 'image/jpeg' ? 'jpg' : contentType.split('/')[1];
     const key = scope + '/' + uid + '/' + crypto.randomUUID() + '.' + ext;
     await env.MEDIA_BUCKET.put(key, bytes, { httpMetadata: { contentType }, customMetadata: { ownerUid: uid, scope } });
-    const base = env.MEDIA_PUBLIC_BASE_URL.replace(/\\/$/, '');
+    const base = env.MEDIA_PUBLIC_BASE_URL.replace(/\/$/, '');
     return json({ key, url: base + '/' + key, bytes: bytes.byteLength }, 201, env);
   },
 };
