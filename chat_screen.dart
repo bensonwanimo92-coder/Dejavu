@@ -166,6 +166,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     ]))));
             });
           })),
+            ),
         if (sendError != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(sendError!, style: const TextStyle(color: Colors.orange))),
         if (_replyTo != null) ListTile(dense: true, leading: const Icon(Icons.reply), title: Text('Replying: ${_replyTo!['text']}'), trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _replyTo = null))),
         SafeArea(child: Padding(padding: const EdgeInsets.all(8), child: Row(children: [
