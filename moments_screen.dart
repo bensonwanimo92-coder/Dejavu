@@ -15,6 +15,173 @@ class MomentsScreen extends StatelessWidget { const MomentsScreen({super.key});
  @override Widget build(BuildContext context){final uid=FirebaseAuth.instance.currentUser?.uid;return Scaffold(floatingActionButton:FloatingActionButton.extended(onPressed:uid==null?null:()=>add(context),icon:const Icon(Icons.add),label:const Text('Add moment')),body:uid==null?const Center(child:Text('Sign in to view moments')):StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:FirebaseFirestore.instance.collection('moments').where('expiresAt',isGreaterThan:Timestamp.now()).orderBy('expiresAt').snapshots(),builder:(c,s){if(s.hasError)return Center(child:Text('Moments unavailable: ${s.error}'));if(!s.hasData)return const Center(child:CircularProgressIndicator());final docs=s.data!.docs;return ListView(padding:const EdgeInsets.all(12),children:[Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.add)),title:const Text('Create a Moment'),subtitle:const Text('Photo, video or text · expires after 24 hours'),onTap:()=>add(context))),for(final d in docs) ...[Builder(builder:(ctx){final data=d.data();final own=data['uid']==uid;final kind=data['kind']??'text';final caption=(data['text']??'') as String;return Card(clipBehavior:Clip.antiAlias,child:ListTile(leading:CircleAvatar(child:Icon(kind=='video'?Icons.play_circle_outline:kind=='photo'?Icons.image_outlined:Icons.text_fields)),title:Text(own?'Your Moment':'Moment'),subtitle:Text(caption.isNotEmpty?caption:(kind=='video'?'Video Moment':kind=='photo'?'Photo Moment':'Text Moment'),maxLines:2,overflow:TextOverflow.ellipsis),trailing:const Icon(Icons.chevron_right),onTap:()=>_openMoment(ctx,data)));})]]);}));}
 }
 
-Future<void> _openMoment(BuildContext context,Map<String,dynamic> data) async { final kind=data['kind']; final url=data['mediaUrl'] as String?; if(kind=='text'){await showDialog<void>(context:context,builder:(c)=>AlertDialog(title:const Text('Moment'),content:Text(data['text']??'')));return;} if(url==null||url.isEmpty)return; if(kind=='photo'){await showDialog<void>(context:context,builder:(c)=>Dialog(child:InteractiveViewer(child:Image.network(url,fit:BoxFit.contain,errorBuilder:(_,__,___)=>const Center(child:Text('Image unavailable'))))));return;} if(kind=='video'){await Navigator.push(context,MaterialPageRoute(builder:(_)=>_MomentVideo(url:url)));}}
-class _MomentVideo extends StatefulWidget{final String url;const _MomentVideo({required this.url});@override State<_MomentVideo> createState()=>_MomentVideoState();}
-class _MomentVideoState extends State<_MomentVideo>{late final VideoPlayerController controller=VideoPlayerController.networkUrl(Uri.parse(widget.url));@override void initState(){super.initState();controller.initialize().then((_){if(mounted)setState((){});});}@override void dispose(){controller.dispose();super.dispose();}@override Widget build(BuildContext c)=>Scaffold(backgroundColor:Colors.black,appBar:AppBar(backgroundColor:Colors.black,title:const Text('Moment video')),body:Center(child:controller.value.isInitialized?AspectRatio(aspectRatio:controller.value.aspectRatio,child:VideoPlayer(controller)):const CircularProgressIndicator()),floatingActionButton:FloatingActionButton(onPressed:()=>setState(()=>controller.value.isPlaying?controller.pause():controller.play()),child:Icon(controller.value.isPlaying?Icons.pause:Icons.play_arrow)));}
+Future<void> _openMoment(BuildContext context, Map<String, dynamic> data) async {
+  await Navigator.push<void>(context, MaterialPageRoute(
+    fullscreenDialog: true,
+    builder: (_) => _MomentViewer(data: data),
+  ));
+}
+
+class _MomentViewer extends StatefulWidget {
+  const _MomentViewer({required this.data});
+  final Map<String, dynamic> data;
+
+  @override
+  State<_MomentViewer> createState() => _MomentViewerState();
+}
+
+class _MomentViewerState extends State<_MomentViewer> {
+  VideoPlayerController? _video;
+  bool _showControls = true;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.data['kind'] == 'video') {
+      final url = widget.data['mediaUrl'] as String?;
+      if (url != null && url.isNotEmpty) {
+        _video = VideoPlayerController.networkUrl(Uri.parse(url))
+          ..initialize().then((_) {
+            if (mounted) setState(() {});
+          }).catchError((_) {
+            if (mounted) setState(() {});
+          });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _video?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final kind = widget.data['kind'] as String? ?? 'text';
+    final caption = widget.data['text'] as String? ?? '';
+    final url = widget.data['mediaUrl'] as String?;
+    final video = _video;
+    return Scaffold(
+      backgroundColor: const Color(0xff080d18),
+      appBar: AppBar(
+        backgroundColor: const Color(0xff080d18),
+        foregroundColor: Colors.white,
+        title: const Text('Moment'),
+        actions: [
+          IconButton(
+            tooltip: 'Close moment',
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.close),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: const LinearProgressIndicator(
+                        value: 1,
+                        minHeight: 3,
+                        backgroundColor: Colors.white24,
+                        color: Color(0xff35c8f4),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Icon(Icons.schedule, size: 15, color: Colors.white70),
+                  const SizedBox(width: 4),
+                  const Text('24h', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: kind == 'text'
+                    ? Padding(
+                        padding: const EdgeInsets.all(28),
+                        child: Text(
+                          caption,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 27,
+                            height: 1.35,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      )
+                    : kind == 'photo' && url != null
+                        ? InteractiveViewer(
+                            minScale: 0.8,
+                            maxScale: 4,
+                            child: Image.network(
+                              url,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) => const Text(
+                                'Photo unavailable',
+                                style: TextStyle(color: Colors.white70),
+                              ),
+                            ),
+                          )
+                        : video != null && video.value.isInitialized
+                            ? GestureDetector(
+                                onTap: () => setState(() => _showControls = !_showControls),
+                                child: AspectRatio(
+                                  aspectRatio: video.value.aspectRatio,
+                                  child: VideoPlayer(video),
+                                ),
+                              )
+                            : const CircularProgressIndicator(color: Color(0xff35c8f4)),
+              ),
+            ),
+            if (kind == 'video' && video != null && video.value.isInitialized && _showControls)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                child: Row(
+                  children: [
+                    IconButton(
+                      color: Colors.white,
+                      onPressed: () => setState(() {
+                        video.value.isPlaying ? video.pause() : video.play();
+                      }),
+                      icon: Icon(video.value.isPlaying ? Icons.pause : Icons.play_arrow),
+                    ),
+                    Expanded(
+                      child: VideoProgressIndicator(
+                        video,
+                        allowScrubbing: true,
+                        colors: const VideoProgressColors(
+                          playedColor: Color(0xff35c8f4),
+                          bufferedColor: Colors.white38,
+                          backgroundColor: Colors.white12,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      color: Colors.white,
+                      onPressed: () => setState(() {
+                        video.setPlaybackSpeed(video.value.playbackSpeed == 1 ? 1.5 : 1);
+                      }),
+                      icon: const Icon(Icons.speed),
+                    ),
+                  ],
+                ),
+              ),
+            if (caption.isNotEmpty && kind != 'text')
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 22),
+                child: Text(caption, style: const TextStyle(color: Colors.white, fontSize: 15)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
