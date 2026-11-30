@@ -29,3 +29,9 @@ The app now includes WebRTC peer connections and Firestore offer/answer/ICE sign
 - Deploy Firestore rules from this branch and run Firestore Rules Emulator tests.
 - Deploy the R2 Worker and configure the GitHub Actions variable above.
 - Test profile upload, Moment upload/playback, incoming call, audio call, video call, mute/camera controls and call teardown on two physical devices.
+
+
+## TURN relay for reliable audio/video calling
+- The Worker exposes authenticated `POST /turn-credentials`. Without TURN secrets it returns a configuration error and the app falls back to public STUN (best-effort only).
+- To enable Cloudflare Realtime TURN, create a TURN key in the Cloudflare dashboard, then set Worker secrets `CLOUDFLARE_TURN_KEY_ID` and `CLOUDFLARE_TURN_API_TOKEN` using `npx wrangler secret put ...`. The long-lived key stays server-side; the Worker issues one-hour temporary ICE credentials to authenticated users.
+- Cloudflare Realtime TURN is usage-billed at $0.05 per real-time GB outbound when used without the Realtime SFU. Do not configure these secrets until the owner explicitly approves this usage cost. <https://developers.cloudflare.com/realtime/turn/>
