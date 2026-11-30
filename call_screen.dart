@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'call_relay_service.dart';
 
 class DeJavuCallService {
   DeJavuCallService({FirebaseFirestore? firestore, FirebaseAuth? auth})
@@ -52,14 +53,7 @@ class _DeJavuCallScreenState extends State<DeJavuCallScreen> {
     try {
       await _local.initialize();
       await _remote.initialize();
-      final iceServers = <Map<String, dynamic>>[
-        {'urls': 'stun:stun.l.google.com:19302'},
-        {'urls': 'stun:stun1.l.google.com:19302'},
-      ];
-      final turnUrl = const String.fromEnvironment('DEJAVU_TURN_URL');
-      if (turnUrl.isNotEmpty) {
-        iceServers.add({'urls': turnUrl});
-      }
+      final iceServers = await CallRelayService().iceServers();
       _peer = await createPeerConnection({
         'iceServers': iceServers,
         'sdpSemantics': 'unified-plan',
