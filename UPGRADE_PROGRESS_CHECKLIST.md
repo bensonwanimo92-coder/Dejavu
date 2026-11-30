@@ -2,7 +2,7 @@
 
 Branch: `upgrade/full-redesign`
 Baseline: Build #118 / notebook checkpoint (2026-11-30)
-Status legend: [x] completed; [~] partial/source-only; [ ] outstanding\n\n## Live progress tracker\n- Branch checkpoint: 2026-11-30\n- Current stage: UI groundwork and CI repair\n- CI: Run #124 compiling/analyzing after fixing Run #120/#123 analyzer syntax error (pending result)\n- Verified milestones: branch/checklist isolation, initial palette, chat-list presentation/new-chat entry, Moments basic viewing source, home tab transitions\n- Not yet verified: successful APK build, runtime/device behavior, Firebase permissions/security
+Status legend: [x] completed; [~] partial/source-only; [ ] outstanding\n\n## Live progress tracker\n- Branch checkpoint: 2026-11-30\n- Current stage: UI groundwork, chat/home syntax corrections, CI validation\n- CI: Run #127 (ID 46433023774) triggered after chat-list and home-navigation corrections; result pending\n- Source milestones: branch/checklist isolation, initial palette, chat-list presentation/new-chat entry, Moments basic viewing source, home tab transitions; latest chat-list/home fixes committed\n- Not yet verified: successful APK build, runtime/device behavior, Firebase permissions/security
 
 ## Guardrails / checkpoint
 - [x] Branch isolated from `main`
@@ -10,7 +10,7 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding\n\n## Liv
 - [x] Baseline and existing feature inventory reviewed
 - [ ] Preserve existing features and verify regressions
 - [ ] Commit each coherent phase
-- [~] CI detected chat-list syntax error; corrected in commit 19e2d630; Run #124 validation pending
+- [~] CI failures exposed chat-list syntax and home-navigation enum issues; corrected in commits a145931b and 20534e29; Run #127 validation pending
 - [ ] Device testing (requires user; no emulator/device test without permission)
 
 ## Phase 0 — Baseline validation
@@ -48,6 +48,7 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding\n\n## Liv
 
 ## Phase 4 — Home/navigation
 - [x] Animated tab fade and selected icon states added (source committed)
+- [~] Removed unsupported NavigationBar labelBehavior setting; branch CI validation pending
 - [ ] Improve shortcuts and discovery
 - [ ] Reduce clutter; accessible gesture alternatives
 
