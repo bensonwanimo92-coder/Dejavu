@@ -31,7 +31,20 @@ The app now includes WebRTC peer connections and Firestore offer/answer/ICE sign
 - Test profile upload, Moment upload/playback, incoming call, audio call, video call, mute/camera controls and call teardown on two physical devices.
 
 
-## TURN relay for reliable audio/video calling
-- The Worker exposes authenticated `POST /turn-credentials`. Without TURN secrets it returns a configuration error and the app falls back to public STUN (best-effort only). The TURN key stays on the Worker; short-lived ICE credentials are returned to signed-in clients.
-- To enable Cloudflare Realtime TURN, create a TURN key in the Cloudflare dashboard, then set Worker secrets `CLOUDFLARE_TURN_KEY_ID` and `CLOUDFLARE_TURN_API_TOKEN` using `npx wrangler secret put ...`. The long-lived key stays server-side; the Worker issues one-hour temporary ICE credentials to authenticated users.
-- Cloudflare Realtime TURN is usage-billed at $0.05 per real-time GB outbound when used without the Realtime SFU. Do not configure these secrets until the owner explicitly approves this usage cost. <https://developers.cloudflare.com/realtime/turn/>
+## Free TURN relay for audio/video calling (Metered Open Relay)
+- De~javu uses Metered Open Relay's advertised free allowance: 20 GB of relayed TURN traffic per month. Metered's free Realtime signalling allowance is separate; this integration keeps the existing Firestore signalling and only uses Open Relay for TURN.
+- Create a free account at https://dashboard.metered.ca/ and obtain the Open Relay TURN API key and app name. Do not enable a paid plan or enter billing details.
+- In Cloudflare Worker settings, add `METERED_APP_NAME` as a plain variable and add `METERED_TURN_API_KEY` as a Worker secret. Do not put the key in Flutter source, GitHub commits, or the APK.
+- Alternatively, from the repository root:
+  ```sh
+  npx wrangler secret put METERED_TURN_API_KEY
+  ```
+  Set `METERED_APP_NAME` in Worker Variables, then run `npx wrangler deploy`.
+- The authenticated Worker endpoint fetches ICE server credentials from Metered and passes them to the signed-in app. If Metered is unavailable or not configured, the app falls back to Google STUN (best-effort only).
+- No Cloudflare TURN credentials are required. Do not set `CLOUDFLARE_TURN_KEY_ID` or `CLOUDFLARE_TURN_API_TOKEN`; this project is not to use the paid Cloudflare TURN service.
+- Check usage in the Metered dashboard regularly. Free allowance is limited; do not enable any paid upgrade or overage billing.
+
+## Still requiring real-world verification
+- Create the free Metered account and supply its app name/API key through Cloudflare Worker settings.
+- Deploy the updated Worker and verify authenticated `POST /turn-credentials` returns a valid `iceServers` array.
+- Test incoming call, audio/video, mute/camera controls and call teardown on two physical devices and different mobile networks.
