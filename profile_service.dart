@@ -23,6 +23,40 @@ class ProfileService {
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }
+  Future<bool> isUsernameAvailable(String username) async {
+    final normalized = DeJavuProfile.normalizeUsername(username);
+    if (!DeJavuProfile.validUsername(normalized)) return false;
+    if (RegExp(r'^(admin|support|system|dejavu|de_javu)
+    final normalized = DeJavuProfile.normalizeUsername(username);
+    if (!DeJavuProfile.validUsername(normalized)) throw ArgumentError('Invalid username');
+    if (RegExp(r'^(admin|support|system|dejavu|de_javu)$').hasMatch(normalized)) throw ArgumentError('This username is reserved.');
+    final uid = _uid, nameRef = _db.collection('usernames').doc(normalized), userRef = _db.collection('users').doc(uid), publicRef = _db.collection('publicProfiles').doc(uid);
+    await _db.runTransaction((tx) async {
+      final nameSnap = await tx.get(nameRef), userSnap = await tx.get(userRef);
+      if (nameSnap.exists && nameSnap.data()?['uid'] != uid) throw StateError('Username is already taken.');
+      final previous = userSnap.data()?['username'];
+      if (previous is String && previous.isNotEmpty && previous != normalized) throw StateError('Username changes are not yet supported.');
+      if (!nameSnap.exists) tx.set(nameRef, {'uid': uid, 'username': normalized, 'createdAt': FieldValue.serverTimestamp()});
+      tx.set(userRef, {'username': normalized, 'usernameUpdatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      final userData = userSnap.data() ?? {};
+      tx.set(publicRef, {'uid': uid, 'username': normalized, 'displayName': userData['displayName'] ?? '', 'bio': userData['bio'] ?? '', 'photoUrl': userData['photoUrl'], 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+    });
+    return normalized;
+  }
+  Future<Map<String, dynamic>> lookupUsername(String username) async {
+    final normalized = DeJavuProfile.normalizeUsername(username);
+    if (!DeJavuProfile.validUsername(normalized)) throw ArgumentError('Invalid username');
+    final snap = await _db.collection('usernames').doc(normalized).get();
+    if (!snap.exists) return {'found': false};
+    return {'found': true, 'uid': snap.data()?['uid'], 'username': normalized};
+  }
+  Future<Map<String, dynamic>?> getMyProfile() async { return (await _db.collection('users').doc(_uid).get()).data(); }
+}
+).hasMatch(normalized)) return false;
+    final snap = await _db.collection('usernames').doc(normalized).get();
+    return !snap.exists || snap.data()?['uid'] == _uid;
+  }
+
   Future<String> reserveUsername(String username) async {
     final normalized = DeJavuProfile.normalizeUsername(username);
     if (!DeJavuProfile.validUsername(normalized)) throw ArgumentError('Invalid username');
