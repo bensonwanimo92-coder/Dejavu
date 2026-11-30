@@ -18,11 +18,11 @@ class MediaStorageService {
     if (user == null) throw StateError('Sign in before uploading media.');
     final bytes = await file.length();
     final maxBytes = scope == 'profiles' ? 5 * 1024 * 1024 : 30 * 1024 * 1024;
-    if (bytes <= 0 || bytes > maxBytes) throw ArgumentError('File exceeds the ' + (maxBytes ~/ (1024 * 1024)).toString() + ' MB limit.');
+    if (bytes <= 0 || bytes > maxBytes) throw ArgumentError('File exceeds the ${maxBytes ~/ (1024 * 1024)} MB limit.');
     final token = await user.getIdToken();
-    final request = http.StreamedRequest('POST', Uri.parse(_endpoint + '/upload'));
+    final request = http.StreamedRequest('POST', Uri.parse('$_endpoint/upload'));
     request.contentLength = bytes;
-    request.headers.addAll({'Authorization': 'Bearer ' + (token ?? ''), 'Content-Type': 'application/octet-stream', 'X-Content-Type': contentType, 'X-Media-Scope': scope});
+    request.headers.addAll({'Authorization': 'Bearer ${token ?? ''}', 'Content-Type': 'application/octet-stream', 'X-Content-Type': contentType, 'X-Media-Scope': scope});
     var sent = 0;
     await for (final chunk in file.openRead()) { request.sink.add(chunk); sent += chunk.length; onProgress?.call(sent / bytes); }
     await request.sink.close();
@@ -31,7 +31,7 @@ class MediaStorageService {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       var message = body;
       try { message = (jsonDecode(body) as Map<String, dynamic>)['error']?.toString() ?? body; } catch (_) {}
-      throw StateError('Media upload failed (' + response.statusCode.toString() + '): ' + message);
+      throw StateError('Media upload failed (${response.statusCode}): $message');
     }
     final result = jsonDecode(body) as Map<String, dynamic>;
     final url = result['url'] as String?;
