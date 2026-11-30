@@ -63,8 +63,10 @@ export default {
     const bytes = await request.arrayBuffer();
     if (bytes.byteLength < 1 || bytes.byteLength > maxBytes || (declaredHeader && bytes.byteLength !== declaredSize)) return json({ error: 'Upload size does not match declared size or exceeds limit' }, 413, env);
     if (!env.MEDIA_PUBLIC_BASE_URL) return json({ error: 'R2 public media domain is not configured' }, 503, env);
-    const ext = contentType === 'image/jpeg' ? 'jpg' : contentType.split('/')[1];
-    const key = scope + '/' + uid + '/' + crypto.randomUUID() + '.' + ext;
+    const ext = contentType === 'image/jpeg' ? 'jpg' : contentType.split('/')[1].replace('vnd.openxmlformats-officedocument.', '');
+    const conversationId = request.headers.get('X-Conversation-Id') || '';
+    if (scope === 'conversations' && !conversationId.trim()) return json({ error: 'Conversation ID is required' }, 400, env);
+    const key = scope === 'conversations' ? 'conversations/' + conversationId + '/' + uid + '/' + crypto.randomUUID() + '.' + ext : scope + '/' + uid + '/' + crypto.randomUUID() + '.' + ext;
     await env.MEDIA_BUCKET.put(key, bytes, { httpMetadata: { contentType }, customMetadata: { ownerUid: uid, scope, ...(scope === 'conversations' ? { conversationId } : {}) } });
     const base = env.MEDIA_PUBLIC_BASE_URL.replace(/\/$/, '');
     return json({ key, url: base + '/' + key, bytes: bytes.byteLength }, 201, env);
