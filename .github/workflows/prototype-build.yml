@@ -255,7 +255,7 @@ jobs:
       - name: Analyze Dart source
         run: flutter analyze
       - name: Build release APK
-        run: flutter build apk --release
+        run: flutter build apk --release --dart-define=DEJAVU_MEDIA_UPLOAD_URL=${{ vars.DEJAVU_MEDIA_UPLOAD_URL }}
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
