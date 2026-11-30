@@ -7,7 +7,7 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding
 ## Live progress tracker
 - Branch checkpoint: 2026-11-30
 - Current stage: username/profile integration, Spark-compatible media backend, WebRTC calling, and release validation
-- CI: Earlier analysis exposed malformed username availability insertion and 10 lint findings; profile service was rewritten cleanly and lint findings fixed. Latest branch build is pending after the consolidated changes.
+- CI: Build #204 succeeded on 2026-11-30 at commit `c0460ea8fea86f8eb882ef9f91ff68d6f45c50a1`; Java 21, Flutter setup, source restoration, icon generation, dependency resolution, Dart analysis, release APK build, and artifact upload all passed. Artifact `dejavu-release-apk` (artifact ID `15393670774`) contains `app-release.apk`; artifact expires 2026-12-14. This confirms compilation, not runtime feature behavior.
 - Source milestones: branch/checklist isolation; navy/cyan/purple theme; live username availability during onboarding, username lookup and direct-chat launch; profile editor with R2 photo upload; Moments photo/video upload through authenticated Cloudflare R2 Worker with progress; WebRTC audio/video peer calls with Firestore offer/answer/ICE signaling; Metered Open Relay free TURN credential integration (Worker endpoint; owner account/key and deployment pending); chat voice notes, media, replies, reactions, pin/edit/delete.
 - Not yet verified: latest-commit APK, R2 Worker/bucket deployment and endpoint variable, Metered Open Relay free account/API key and Worker deployment, two-device call tests, Firebase rules deployment/emulator tests, and Android device regression tests.
 
@@ -84,11 +84,11 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding
 - [ ] Firestore/Storage security review and tests
 - [ ] Accessibility/low-resource review
 - [~] Remaining gaps documented: Moments audience enforcement, preference enforcement, callable-backed group/contact workflows on Spark, translation provider, calling infrastructure and rule-emulator coverage
-- [ ] Analyzer passes
-- [ ] Release APK build succeeds
-- [ ] Artifact verified and linked
+- [x] Analyzer passes (Build #204)
+- [x] Release APK build succeeds (Build #204)
+- [x] Artifact verified and linked (Build #204; APK present in ZIP)
 - [ ] User-device regression testing after delivery
-- [ ] Changelog/checkpoint and integration PR ready
+- [~] Changelog/checkpoint updated; integration PR not yet ready
 
 ## Metered Open Relay decision (2026-11-30)
 - [x] Owner approved Metered Open Relay free tier only; no paid Cloudflare TURN or paid Metered upgrade.
@@ -96,3 +96,15 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding
 - [ ] Owner creates free Metered account and supplies app name/API key through Cloudflare Worker settings.
 - [ ] Deploy Worker and validate TURN credentials.
 - [ ] Monitor 20 GB/month free TURN allowance and verify no billing/overage option is enabled.
+
+
+## Build #204 source audit — 2026-11-30
+- [x] Splash source contains the requested chat-bubble convergence animation and greetings including “Hae Wanimoo” and “Hello Benson”. Note: a second brand-intro sequence also runs in AuthGate, so startup currently has multiple consecutive intro stages and needs a UX timing pass.
+- [~] Username: onboarding availability check, transactional reservation, public profile mapping and username lookup/direct-chat flow exist in source. Username rename is explicitly unsupported; Firebase runtime/rules verification pending.
+- [~] Profile: editable display name/bio and avatar selection use the R2 uploader. Live upload depends on the undeployed Worker, R2 bucket/domain, Firebase Web API key secret and Actions variable.
+- [~] Moments: text/photo/video capture, captions, upload progress, viewer and video controls exist in source. The feed filters records by expiresAt and creation caps expiry at 24h, but no audience/privacy enforcement, expiry cleanup job, reactions/replies, low-data compression controls, or cancel/retry recovery are present/verified. R2 deployment remains a blocker.
+- [~] Calls: WebRTC peer connection, Firestore offer/answer/ICE signaling, mute/camera/end controls and incoming-call acceptance UI exist in source. Metered credentials/Worker are not configured; current fallback is STUN-only. No ringtone/push notification or call history. Two-device connectivity is untested.
+- [~] Chat: timestamps, receipt indicators, text outbox/retry, reply and pin/reaction/edit/delete paths, photo/video message UI and voice-note recording/playback source are present. Chat media and voice-note upload still use Firebase Storage and therefore are not Spark-compatible; group workflows, pagination/search/archive/mute and full sync/security validation remain incomplete.
+- [~] Translation: settings UI and Firestore preference persistence exist, but no translation provider/API integration or translated-message flow exists. Do not describe this as a working translation engine.
+- [~] Design: navy/cyan/purple Material theme and animated tab transitions exist. Broader typography/spacing/accessibility/reduced-motion/systematic polish is incomplete and no device screenshot review was performed.
+- [ ] Backend/release validation: Firestore rules in this branch are not deployed or emulator-tested; R2 Worker is not deployed; Metered free TURN account/key and Worker deployment are pending; Android 15 device and two-device call tests are not performed.
