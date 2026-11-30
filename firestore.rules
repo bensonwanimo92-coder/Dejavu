@@ -40,9 +40,16 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read: if me(uid);
-      allow create, update: if me(uid) && request.resource.data.keys().hasOnly([
-        'username','displayName','photoUrl','bio','createdAt','updatedAt','usernameUpdatedAt','settings','translationSettings'
-      ]);
+      allow create, update: if me(uid)
+        && request.resource.data.keys().hasOnly([
+          'username','displayName','photoUrl','bio','createdAt','updatedAt','usernameUpdatedAt','settings','translationSettings'
+        ])
+        && (!('translationSettings' in request.resource.data)
+          || (request.resource.data.translationSettings is map
+            && request.resource.data.translationSettings.keys().hasOnly(['enabled','language','updatedAt'])
+            && request.resource.data.translationSettings.enabled is bool
+            && request.resource.data.translationSettings.language in ['en','sw','zh','fr','ar','es','pt','hi','ja','ko','de','ru','it','tr','nl']
+            && request.resource.data.translationSettings.updatedAt == request.time));
       allow delete: if me(uid);
       // Translation preference writes are owner-only and schema constrained.
       // This stores preferences only; it does not imply a translation provider is connected.
