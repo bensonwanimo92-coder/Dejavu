@@ -153,7 +153,7 @@ class _DeJavuSplashState extends State<DeJavuSplash> with TickerProviderStateMix
             Positioned.fill(child: DecoratedBox(
               decoration: BoxDecoration(gradient: RadialGradient(
                 center: Alignment.center, radius: 0.95,
-                colors: [const Color(0xff163f92).withOpacity(.45), const Color(0xff081735)],
+                colors: [const Color(0xff163f92).withValues(alpha: .45), const Color(0xff081735)],
               )),
             )),
             ...List.generate(_phrases.length, (i) {
@@ -174,10 +174,10 @@ class _DeJavuSplashState extends State<DeJavuSplash> with TickerProviderStateMix
                   child: Transform.scale(scale: scale, child: Container(
                     constraints: const BoxConstraints(maxWidth: 140),
                     padding: const EdgeInsets.symmetric(horizontal: 13,vertical: 9),
-                    decoration: BoxDecoration(color: _colors[i].withOpacity(.17),
-                      border: Border.all(color: _colors[i].withOpacity(.8)),
+                    decoration: BoxDecoration(color: _colors[i].withValues(alpha: .17),
+                      border: Border.all(color: _colors[i].withValues(alpha: .8)),
                       borderRadius: BorderRadius.circular(22),
-                      boxShadow: [BoxShadow(color: _colors[i].withOpacity(.16),blurRadius: 18)],
+                      boxShadow: [BoxShadow(color: _colors[i].withValues(alpha: .16),blurRadius: 18)],
                     ),
                     child: Text(_phrases[i],textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white,fontWeight: FontWeight.w600,fontSize: 13*scale)),
@@ -191,7 +191,7 @@ class _DeJavuSplashState extends State<DeJavuSplash> with TickerProviderStateMix
                   Container(width: 76,height:76,decoration: BoxDecoration(
                     gradient: const LinearGradient(colors:[Color(0xff24c9ff),Color(0xff5878ff),Color(0xffb45cff)]),
                     borderRadius: BorderRadius.circular(25),
-                    boxShadow:[BoxShadow(color:Color(0xff41caff).withOpacity(.35),blurRadius:30)],
+                    boxShadow:[BoxShadow(color:Color(0xff41caff).withValues(alpha: .35),blurRadius:30)],
                   ),child: const Icon(Icons.bolt_rounded,color:Colors.white,size:50)),
                   const SizedBox(height:16),
                   const Text('De~javu',style:TextStyle(fontSize:30,fontWeight:FontWeight.bold,color:Colors.white,letterSpacing:.4)),
