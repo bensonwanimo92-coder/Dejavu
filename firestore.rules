@@ -41,10 +41,14 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if me(uid);
       allow create, update: if me(uid) && request.resource.data.keys().hasOnly([
-        'username','displayName','photoUrl','bio','createdAt','updatedAt','usernameUpdatedAt','settings'
+        'username','displayName','photoUrl','bio','createdAt','updatedAt','usernameUpdatedAt','settings','translationSettings'
       ]);
       allow delete: if me(uid);
+      // Translation preference writes are owner-only and schema constrained.
+      // This stores preferences only; it does not imply a translation provider is connected.
       match /chats/{chatId} { allow read, write: if me(uid); }
+      // Keep nested translation settings in the user document schema.
+
       match /contacts/{contactUid} {
         allow read: if me(uid);
         allow update: if me(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['localAlias','aliasUpdatedAt'])
