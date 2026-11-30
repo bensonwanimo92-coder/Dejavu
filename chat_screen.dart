@@ -4,6 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'dart:async';
+import 'dart:io';
+import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
+import '../services/media_upload_service.dart';
+import '../services/media_message_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/message_outbox.dart';
 import '../services/outbox_sender.dart';
@@ -59,6 +64,83 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _syncing = true;
     try { await _sender.sendDue(batchSize: 20); } catch (_) {}
     finally { _syncing = false; }
+  }
+
+  Future<void> _pickAndSendMedia() async {
+    if (sending) return;
+    final kind = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(child: Wrap(children: [
+        ListTile(leading: const Icon(Icons.photo), title: const Text('Send a photo'), onTap: () => Navigator.pop(ctx, 'image')),
+        ListTile(leading: const Icon(Icons.videocam), title: const Text('Send a video'), onTap: () => Navigator.pop(ctx, 'video')),
+      ])),
+    );
+    if (kind == null || !mounted) return;
+    try {
+      final picker = ImagePicker();
+      final XFile? selected = kind == 'image'
+          ? await picker.pickImage(source: ImageSource.gallery, imageQuality: 82, maxWidth: 1600)
+          : await picker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(minutes: 2));
+      if (selected == null || !mounted) return;
+      setState(() { sending = true; sendError = null; });
+      final isImage = kind == 'image';
+      final upload = MediaUploadService();
+      final result = await upload.upload(
+        conversationId: widget.chatId,
+        file: File(selected.path),
+        contentType: isImage ? 'image/jpeg' : 'video/mp4',
+        onProgress: (value) {
+          if (mounted) setState(() => _mediaProgress = value);
+        },
+      );
+      await MediaMessageService().publish(
+        conversationId: widget.chatId,
+        media: result,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(isImage ? 'Photo sent' : 'Video sent')),
+        );
+      }
+    } catch (error) {
+      if (mounted) setState(() => sendError = 'Media could not be sent: $error');
+    } finally {
+      if (mounted) setState(() { sending = false; _mediaProgress = 0; });
+    }
+  }
+
+  double _mediaProgress = 0;
+
+  Future<void> _openVideo(String url) async {
+    final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+    try {
+      await controller.initialize();
+      if (!mounted) { await controller.dispose(); return; }
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => Dialog(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              AspectRatio(aspectRatio: controller.value.aspectRatio, child: VideoPlayer(controller)),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                IconButton(
+                  onPressed: () => controller.value.isPlaying ? controller.pause() : controller.play(),
+                  icon: Icon(controller.value.isPlaying ? Icons.pause : Icons.play_arrow),
+                ),
+                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+              ]),
+            ]),
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Video unavailable: $error')),
+      );
+    } finally {
+      await controller.dispose();
+    }
   }
 
   Future<void> send() async {
@@ -176,7 +258,15 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                           children: [
                             if (m['replyToText'] is String)
                               Text('↪ ${m['replyToText']}', style: const TextStyle(color: Colors.white70, fontSize: 11)),
-                            Text(body, style: const TextStyle(color: Colors.white)),
+                            if (m['kind'] == 'media' && m['mediaUrl'] is String)
+                              _ChatMediaBubble(
+                                mediaUrl: m['mediaUrl'] as String,
+                                mediaType: m['mediaType'] as String? ?? '',
+                                caption: m['caption'] as String? ?? '',
+                                onVideoTap: _openVideo,
+                              )
+                            else
+                              Text(body, style: const TextStyle(color: Colors.white)),
                             if (m['pinned'] == true)
                               const Icon(Icons.push_pin, size: 13, color: Colors.white70),
                             const SizedBox(height: 5),
@@ -203,7 +293,14 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         ),
         if (sendError != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(sendError!, style: const TextStyle(color: Colors.orange))),
         if (_replyTo != null) ListTile(dense: true, leading: const Icon(Icons.reply), title: Text('Replying: ${_replyTo!['text']}'), trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _replyTo = null))),
+        if (sending && _mediaProgress > 0)
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: LinearProgressIndicator(value: _mediaProgress)),
         SafeArea(child: Padding(padding: const EdgeInsets.all(8), child: Row(children: [
+          IconButton(
+            tooltip: 'Attach photo or video',
+            onPressed: sending ? null : _pickAndSendMedia,
+            icon: const Icon(Icons.attach_file, color: Color(0xff42d8ff)),
+          ),
           Expanded(child: TextField(controller: text, minLines: 1, maxLines: 4,
             decoration: const InputDecoration(hintText: 'Message', border: OutlineInputBorder()),
             onChanged: (_) { if (sendError != null) setState(() => sendError = null); })),
@@ -239,6 +336,64 @@ class _ReceiptIndicator extends StatelessWidget {
         final delivered = states.contains('delivered') || read;
         return Icon(Icons.done_all, size: 14, color: read ? const Color(0xff48d9ff) : delivered ? Colors.white70 : Colors.white38);
       },
+    );
+  }
+}
+
+class _ChatMediaBubble extends StatelessWidget {
+  const _ChatMediaBubble({
+    required this.mediaUrl,
+    required this.mediaType,
+    required this.caption,
+    required this.onVideoTap,
+  });
+  final String mediaUrl, mediaType, caption;
+  final ValueChanged<String> onVideoTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isImage = mediaType.startsWith('image/');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (isImage)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Image.network(
+              mediaUrl,
+              width: 230,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const SizedBox(
+                width: 210, height: 100,
+                child: Center(child: Icon(Icons.broken_image_outlined, color: Colors.white70)),
+              ),
+            ),
+          )
+        else
+          InkWell(
+            onTap: () => onVideoTap(mediaUrl),
+            child: Container(
+              width: 220,
+              height: 112,
+              decoration: BoxDecoration(
+                color: Colors.black26,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.play_circle_fill, color: Color(0xff42d8ff), size: 42),
+                  SizedBox(height: 4),
+                  Text('Play video', style: TextStyle(color: Colors.white)),
+                ],
+              ),
+            ),
+          ),
+        if (caption.isNotEmpty) Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(caption, style: const TextStyle(color: Colors.white)),
+        ),
+      ],
     );
   }
 }
