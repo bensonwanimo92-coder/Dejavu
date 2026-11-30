@@ -13,7 +13,15 @@ class ProfileService {
     if (!DeJavuProfile.validDisplayName(name)) throw ArgumentError('Display name is invalid');
     final bioText = (bio ?? '').trim();
     if (bioText.length > 160) throw ArgumentError('Bio is too long');
-    await _db.collection('users').doc(_uid).set({'displayName': name, 'bio': bioText, if (photoUrl != null) 'photoUrl': photoUrl}, SetOptions(merge: true));
+    final uid = _uid;
+    final payload = {'displayName': name, 'bio': bioText, if (photoUrl != null) 'photoUrl': photoUrl};
+    await _db.collection('users').doc(uid).set(payload, SetOptions(merge: true));
+    final existing = await getMyProfile();
+    await _db.collection('publicProfiles').doc(uid).set({
+      'uid': uid, 'username': existing?['username'] ?? '',
+      'displayName': name, 'bio': bioText, 'photoUrl': photoUrl,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
   }
   Future<String> reserveUsername(String username) async {
     final normalized = DeJavuProfile.normalizeUsername(username);
