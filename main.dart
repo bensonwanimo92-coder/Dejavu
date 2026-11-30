@@ -96,9 +96,28 @@ class DeJavuApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xffef6c00),
-            brightness: Brightness.light,
-          ).copyWith(primary: const Color(0xff42d8ff), secondary: const Color(0xff7c83ff), error: const Color(0xffc62828)),
+            seedColor: const Color(0xff123c85),
+            brightness: Brightness.dark,
+          ).copyWith(
+            primary: const Color(0xff42d8ff),
+            secondary: const Color(0xff9a82ff),
+            surface: const Color(0xff102342),
+            error: const Color(0xffff6b75),
+          ),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xff081735),
+          foregroundColor: Colors.white,
+          elevation: 0,
+          centerTitle: false,
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: const Color(0xff102342),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide.none,
+          ),
+        ),
           scaffoldBackgroundColor: const Color(0xff081735),
           useMaterial3: true,
         ),
