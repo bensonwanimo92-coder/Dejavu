@@ -34,9 +34,7 @@ class ProfileService {
       final previous = userSnap.data()?['username'];
       if (previous is String && previous.isNotEmpty && previous != normalized) throw StateError('Username changes are not yet supported.');
       if (!nameSnap.exists) tx.set(nameRef, {'uid': uid, 'username': normalized, 'createdAt': FieldValue.serverTimestamp()});
-      tx.set(userRef, {'username': normalized, 'usernameUpdatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
-      final userData = userSnap.data() ?? {};
-      tx.set(publicRef, {'uid': uid, 'username': normalized, 'displayName': userData['displayName'] ?? '', 'bio': userData['bio'] ?? '', 'photoUrl': userData['photoUrl'], 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      tx.set(userRef, {'username': normalized, 'usernameUpdatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));\n      final userData = userSnap.data() ?? {};\n      tx.set(publicRef, {'uid': uid, 'username': normalized, 'displayName': userData['displayName'] ?? '', 'bio': userData['bio'] ?? '', 'photoUrl': userData['photoUrl'], 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
     });
     return normalized;
   }
