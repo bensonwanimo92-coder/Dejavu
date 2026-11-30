@@ -262,7 +262,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     } catch (_) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('That action could not be completed. Try again later.'))); }
   }
 
-  @override void dispose() { WidgetsBinding.instance.removeObserver(this); _connectivitySub?.cancel(); _retryTimer?.cancel(); _voiceTimer?.cancel(); _voiceRecorder.dispose(); text.dispose(); scroll.dispose(); super.dispose(); }
+  @override void dispose() { WidgetsBinding.instance.removeObserver(this); _connectivitySub?.cancel(); _retryTimer?.cancel(); _voiceTimer?.cancel(); unawaited(_voiceRecorder.dispose()); text.dispose(); scroll.dispose(); super.dispose(); }
 
   @override Widget build(BuildContext context) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -400,7 +400,7 @@ class _ReceiptIndicator extends StatelessWidget {
   }
 }
 
-class _ChatMediaBubble extends StatelessWidget {
+class _ChatMediaBubble extends StatefulWidget {
   const _ChatMediaBubble({
     required this.mediaUrl,
     required this.mediaType,
@@ -411,8 +411,48 @@ class _ChatMediaBubble extends StatelessWidget {
   final ValueChanged<String> onVideoTap;
 
   @override
+  State<_ChatMediaBubble> createState() => _ChatMediaBubbleState();
+}
+
+class _ChatMediaBubbleState extends State<_ChatMediaBubble> {
+  final AudioPlayer _audio = AudioPlayer();
+  PlayerState _playerState = PlayerState.stopped;
+
+  @override
+  void initState() {
+    super.initState();
+    _audio.onPlayerStateChanged.listen((state) {
+      if (mounted) setState(() => _playerState = state);
+    });
+  }
+
+  Future<void> _toggleAudio() async {
+    try {
+      if (_playerState == PlayerState.playing) {
+        await _audio.pause();
+      } else {
+        if (_playerState == PlayerState.stopped || _playerState == PlayerState.completed) {
+          await _audio.setSourceUrl(widget.mediaUrl);
+        }
+        await _audio.resume();
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Voice note unavailable: $error')),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_audio.dispose());
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final isImage = mediaType.startsWith('image/');
+    final isImage = widget.mediaType.startsWith('image/');
+    final isAudio = widget.mediaType.startsWith('audio/');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -420,7 +460,7 @@ class _ChatMediaBubble extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: Image.network(
-              mediaUrl,
+              widget.mediaUrl,
               width: 230,
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => const SizedBox(
@@ -429,9 +469,19 @@ class _ChatMediaBubble extends StatelessWidget {
               ),
             ),
           )
+        else if (isAudio)
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(
+              tooltip: 'Play or pause voice note',
+              onPressed: _toggleAudio,
+              icon: Icon(_playerState == PlayerState.playing ? Icons.pause_circle : Icons.play_circle,
+                color: const Color(0xff42d8ff), size: 34),
+            ),
+            const Text('Voice note', style: TextStyle(color: Colors.white)),
+          ])
         else
           InkWell(
-            onTap: () => onVideoTap(mediaUrl),
+            onTap: () => widget.onVideoTap(widget.mediaUrl),
             child: Container(
               width: 220,
               height: 112,
@@ -449,10 +499,11 @@ class _ChatMediaBubble extends StatelessWidget {
               ),
             ),
           ),
-        if (caption.isNotEmpty) Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Text(caption, style: const TextStyle(color: Colors.white)),
-        ),
+        if (widget.caption.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(widget.caption, style: const TextStyle(color: Colors.white)),
+          ),
       ],
     );
   }
