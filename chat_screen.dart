@@ -18,6 +18,7 @@ import '../services/outbox_sender.dart';
 import '../services/receipt_service.dart';
 import '../services/message_actions_service.dart';
 import '../services/chat_interaction_service.dart';
+import '../services/call_screen.dart';
 import '../services/report_service.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -50,6 +51,24 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   static const _wallpapers = [Color(0xfffafafa), Color(0xffe3f2fd), Color(0xfffff3e0), Color(0xffe8f5e9), Color(0xff212121)];
   Future<void> _loadWallpaper() async { final uid=FirebaseAuth.instance.currentUser?.uid; if(uid==null)return; final prefs=await SharedPreferences.getInstance(); final v=prefs.getInt('wallpaper_${uid}_${widget.chatId}')??0; if(mounted)setState(()=>_wallpaperIndex=v.clamp(0,_wallpapers.length-1)); }
   Future<void> _chooseWallpaper() async { final selected=await showDialog<int>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Chat wallpaper'),content:Wrap(spacing:12,runSpacing:12,children:List.generate(_wallpapers.length,(i)=>GestureDetector(onTap:()=>Navigator.pop(ctx,i),child:Container(width:54,height:54,decoration:BoxDecoration(color:_wallpapers[i],shape:BoxShape.circle,border:Border.all(color:Colors.grey)))))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel'))])); if(selected==null)return; final uid=FirebaseAuth.instance.currentUser?.uid; if(uid==null)return; final prefs=await SharedPreferences.getInstance(); await prefs.setInt('wallpaper_${uid}_${widget.chatId}',selected); if(mounted)setState(()=>_wallpaperIndex=selected); }
+
+  Future<void> _startCall({required bool video}) async {
+    try {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) throw StateError('Sign in to call.');
+      final conversation = await FirebaseFirestore.instance.collection('conversations').doc(widget.chatId).get();
+      final members = List<String>.from(conversation.data()?['members'] ?? const []);
+      final peer = members.firstWhere((id) => id != uid, orElse: () => '');
+      if (peer.isEmpty) throw StateError('Could not identify the other participant.');
+      final callId = await DeJavuCallService().createCall(peerUid: peer, peerName: widget.title, video: video);
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => DeJavuCallScreen(
+        callId: callId, peerUid: peer, peerName: widget.title, video: video, isCaller: true,
+      )));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not start call: $e')));
+    }
+  }
 
   @override void initState() {
     super.initState();
@@ -272,7 +291,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     final stream = FirebaseFirestore.instance.collection('conversations').doc(widget.chatId)
         .collection('messages').orderBy('createdAt', descending: true).limit(50).snapshots();
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title), actions: [IconButton(tooltip: 'Chat wallpaper', icon: const Icon(Icons.wallpaper_outlined), onPressed: _chooseWallpaper)]),
+      appBar: AppBar(title: Text(widget.title), actions: [IconButton(tooltip: 'Voice call', icon: const Icon(Icons.call_outlined), onPressed: () => _startCall(video: false)), IconButton(tooltip: 'Video call', icon: const Icon(Icons.videocam_outlined), onPressed: () => _startCall(video: true)), IconButton(tooltip: 'Chat wallpaper', icon: const Icon(Icons.wallpaper_outlined), onPressed: _chooseWallpaper)]),
       body: Container(color: _wallpapers[_wallpaperIndex], child: Column(children: [
         Expanded(
           child: StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
