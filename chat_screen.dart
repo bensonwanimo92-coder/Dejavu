@@ -7,6 +7,9 @@ import 'dart:async';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
+import 'package:record/record.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:audioplayers/audioplayers.dart';
 import '../services/media_upload_service.dart';
 import '../services/media_message_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -27,6 +30,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   final text = TextEditingController();
   final scroll = ScrollController();
   bool sending = false;
+  final AudioRecorder _voiceRecorder = AudioRecorder();
+  bool _recordingVoice = false;
+  int _recordingSeconds = 0;
+  Timer? _voiceTimer;
   String? sendError;
   final _outbox = MessageOutbox();
   final _sender = OutboxSender();
@@ -64,6 +71,47 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _syncing = true;
     try { await _sender.sendDue(batchSize: 20); } catch (_) {}
     finally { _syncing = false; }
+  }
+
+  Future<void> _toggleVoiceNote() async {
+    if (_recordingVoice) {
+      _voiceTimer?.cancel();
+      final path = await _voiceRecorder.stop();
+      if (mounted) setState(() => _recordingVoice = false);
+      if (path == null) return;
+      try {
+        setState(() { sending = true; sendError = null; });
+        final media = await MediaUploadService().upload(
+          conversationId: widget.chatId,
+          file: File(path),
+          contentType: 'audio/mp4',
+          onProgress: (value) { if (mounted) setState(() => _mediaProgress = value); },
+        );
+        await MediaMessageService().publish(conversationId: widget.chatId, media: media);
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Voice note sent')));
+      } catch (error) {
+        if (mounted) setState(() => sendError = 'Voice note could not be sent: $error');
+      } finally {
+        if (mounted) setState(() { sending = false; _mediaProgress = 0; });
+      }
+      return;
+    }
+    try {
+      if (!await _voiceRecorder.hasPermission()) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Microphone permission is required to record a voice note.')));
+        return;
+      }
+      final directory = await getTemporaryDirectory();
+      final path = '${directory.path}/dejavu_voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _voiceRecorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 64000, sampleRate: 24000, numChannels: 1), path: path);
+      if (!mounted) { await _voiceRecorder.stop(); return; }
+      setState(() { _recordingVoice = true; _recordingSeconds = 0; });
+      _voiceTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() => _recordingSeconds++);
+      });
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not start recording: $error')));
+    }
   }
 
   Future<void> _pickAndSendMedia() async {
@@ -214,7 +262,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     } catch (_) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('That action could not be completed. Try again later.'))); }
   }
 
-  @override void dispose() { WidgetsBinding.instance.removeObserver(this); _connectivitySub?.cancel(); _retryTimer?.cancel(); text.dispose(); scroll.dispose(); super.dispose(); }
+  @override void dispose() { WidgetsBinding.instance.removeObserver(this); _connectivitySub?.cancel(); _retryTimer?.cancel(); _voiceTimer?.cancel(); _voiceRecorder.dispose(); text.dispose(); scroll.dispose(); super.dispose(); }
 
   @override Widget build(BuildContext context) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -296,6 +344,18 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         if (sending && _mediaProgress > 0)
           Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: LinearProgressIndicator(value: _mediaProgress)),
         SafeArea(child: Padding(padding: const EdgeInsets.all(8), child: Row(children: [
+          if (_recordingVoice)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text('REC ${(_recordingSeconds ~/ 60).toString().padLeft(2, '0')}:${(_recordingSeconds % 60).toString().padLeft(2, '0')}',
+                style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600)),
+            ),
+          IconButton(
+            tooltip: _recordingVoice ? 'Stop and send voice note' : 'Record voice note',
+            onPressed: sending ? null : _toggleVoiceNote,
+            icon: Icon(_recordingVoice ? Icons.stop_circle : Icons.mic,
+              color: _recordingVoice ? Colors.redAccent : const Color(0xff42d8ff)),
+          ),
           IconButton(
             tooltip: 'Attach photo or video',
             onPressed: sending ? null : _pickAndSendMedia,
