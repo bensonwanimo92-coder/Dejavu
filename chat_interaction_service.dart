@@ -36,7 +36,9 @@ class ChatInteractionService {
         throw StateError('Conversation or replied message is unavailable.');
       }
       final parentData = original.data() ?? {};
-      final quoted = (parentData['text'] as String? ?? parentData['caption'] as String? ?? '[Media]');
+      final parentText = parentData['text'] as String? ?? '';
+      final parentCaption = parentData['caption'] as String? ?? '';
+      final quoted = parentText.isNotEmpty ? parentText : parentCaption.isNotEmpty ? parentCaption : '[Media]';
       tx.set(reply, {
         'senderId': uid,
         'text': body,
