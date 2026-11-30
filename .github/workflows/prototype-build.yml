@@ -119,8 +119,8 @@ jobs:
           # resolve against a stale generated manifest/package during scaffold changes.
           manifest_text = manifest.read_text()
           manifest_text, manifest_matches = re.subn(
-              r'(android:name\\s*=\\s*["\\'])[^"\\']*MainActivity(["\\'])',
-              r'\\g<1>com.dejavu.chat.MainActivity\\g<2>',
+              r'(android:name\s*=\s*["\\'])[^"\\']*MainActivity(["\\'])',
+              r'\g<1>com.dejavu.chat.MainActivity\g<2>',
               manifest_text,
               count=1,
           )
