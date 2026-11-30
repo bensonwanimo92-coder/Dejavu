@@ -42,7 +42,7 @@ service cloud.firestore {
       allow read: if me(uid);
       allow create, update: if me(uid)
         && request.resource.data.keys().hasOnly([
-          'username','displayName','photoUrl','bio','createdAt','updatedAt','usernameUpdatedAt','settings','translationSettings'
+          'username','displayName','photoUrl','bio','createdAt','updatedAt','usernameUpdatedAt','settings','translationSettings','updatedAt'
         ])
         && (!('translationSettings' in request.resource.data)
           || (request.resource.data.translationSettings is map
@@ -58,10 +58,24 @@ service cloud.firestore {
 
       match /contacts/{contactUid} {
         allow read: if me(uid);
-        allow update: if me(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['localAlias','aliasUpdatedAt'])
-          && request.resource.data.localAlias is string && request.resource.data.localAlias.size() <= 80
-          && request.resource.data.aliasUpdatedAt == request.time;
-        allow create, delete: if false;
+        allow create: if me(uid)
+          && request.resource.data.keys().hasOnly(['uid','lastKnownUsername','addedAt'])
+          && request.resource.data.uid == contactUid
+          && request.resource.data.lastKnownUsername is string
+          && request.resource.data.lastKnownUsername.size() <= 24
+          && request.resource.data.addedAt == request.time;
+        allow update: if me(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'localAlias','aliasUpdatedAt','lastKnownUsername','usernameAcknowledgedAt'
+          ])
+          && (!('localAlias' in request.resource.data)
+            || (request.resource.data.localAlias is string && request.resource.data.localAlias.size() <= 80))
+          && (!('aliasUpdatedAt' in request.resource.data) || request.resource.data.aliasUpdatedAt == request.time)
+          && (!('lastKnownUsername' in request.resource.data)
+            || (request.resource.data.lastKnownUsername is string && request.resource.data.lastKnownUsername.size() <= 24))
+          && (!('usernameAcknowledgedAt' in request.resource.data)
+            || request.resource.data.usernameAcknowledgedAt == request.time);
+        allow delete: if me(uid);
       }
       match /contacts/{contactUid}/usernameChanges/{changeId} { allow read: if me(uid); allow write: if false; }
       match /devices/{deviceId} { allow read: if me(uid); allow write: if false; }
