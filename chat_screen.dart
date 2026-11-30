@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'dart:async';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../services/message_outbox.dart';
 import '../services/outbox_sender.dart';
 import '../services/receipt_service.dart';
@@ -33,6 +34,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
   Timer? _retryTimer;
   bool _syncing = false;
+  int _wallpaperIndex = 0;
+  static const _wallpapers = [Color(0xfffafafa), Color(0xffe3f2fd), Color(0xfffff3e0), Color(0xffe8f5e9), Color(0xff212121)];
+  Future<void> _loadWallpaper() async { final uid=FirebaseAuth.instance.currentUser?.uid; if(uid==null)return; final prefs=await SharedPreferences.getInstance(); final v=prefs.getInt('wallpaper_${uid}_${widget.chatId}')??0; if(mounted)setState(()=>_wallpaperIndex=v.clamp(0,_wallpapers.length-1)); }
+  Future<void> _chooseWallpaper() async { final selected=await showDialog<int>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Chat wallpaper'),content:Wrap(spacing:12,runSpacing:12,children:List.generate(_wallpapers.length,(i)=>GestureDetector(onTap:()=>Navigator.pop(ctx,i),child:Container(width:54,height:54,decoration:BoxDecoration(color:_wallpapers[i],shape:BoxShape.circle,border:Border.all(color:Colors.grey)))))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel'))])); if(selected==null)return; final uid=FirebaseAuth.instance.currentUser?.uid; if(uid==null)return; final prefs=await SharedPreferences.getInstance(); await prefs.setInt('wallpaper_${uid}_${widget.chatId}',selected); if(mounted)setState(()=>_wallpaperIndex=selected); }
 
   @override void initState() {
     super.initState();
@@ -134,8 +139,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     final stream = FirebaseFirestore.instance.collection('conversations').doc(widget.chatId)
         .collection('messages').orderBy('createdAt', descending: true).limit(50).snapshots();
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
-      body: Column(children: [
+      appBar: AppBar(title: Text(widget.title), actions: [IconButton(tooltip: 'Chat wallpaper', icon: const Icon(Icons.wallpaper_outlined), onPressed: _chooseWallpaper)]),
+      body: Container(color: _wallpapers[_wallpaperIndex], child: Column(children: [
         Expanded(child: StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
           stream: stream,
           builder: (context, snapshot) {
