@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
 <defs>
- <radialGradient id="bg"><stop offset="0" stop-color="#10145b"/><stop offset="1" stop-color="#02051e"/></radialGradient>
- <linearGradient id="bolt" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f7ffff"/><stop offset=".22" stop-color="#70faff"/><stop offset=".55" stop-color="#08bfff"/><stop offset="1" stop-color="#1748ff"/></linearGradient>
- <linearGradient id="trail"><stop stop-color="#16dfff" stop-opacity="0"/><stop offset=".5" stop-color="#a34cff" stop-opacity=".95"/><stop offset="1" stop-color="#16dfff" stop-opacity="0"/></linearGradient>
+ <radialGradient id="bg"><stop offset="0" stop-color="#376dff"/><stop offset="1" stop-color="#142cba"/></radialGradient>
+ <linearGradient id="bolt" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f7ffff"/><stop offset=".22" stop-color="#70faff"/><stop offset=".55" stop-color="#08bfff"/><stop offset="1" stop-color="#0057ff"/></linearGradient>
+ <linearGradient id="trail"><stop stop-color="#16dfff" stop-opacity="0"/><stop offset=".5" stop-color="#bb56ff" stop-opacity=".95"/><stop offset="1" stop-color="#16dfff" stop-opacity="0"/></linearGradient>
  <filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="28" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 </defs>
 <rect width="1024" height="1024" rx="210" fill="url(#bg)"/>
 <path d="M90 690 Q280 560 470 620 T930 360 M80 390 Q300 470 510 320 T950 180" fill="none" stroke="url(#trail)" stroke-width="34" opacity=".7"/>
 <g filter="url(#glow)">
- <path d="M590 82 L250 575 L450 555 L350 930 L790 430 L560 455 Z" fill="#087dff" opacity=".65" transform="translate(0 8)"/>
+ <path d="M590 82 L250 575 L450 555 L350 930 L790 430 L560 455 Z" fill="#00aaff" opacity=".65" transform="translate(0 8)"/>
  <path d="M590 82 L250 575 L450 555 L350 930 L790 430 L560 455 Z" fill="url(#bolt)" stroke="#d8ffff" stroke-width="12" stroke-linejoin="round"/>
- <path d="M590 82 L560 455 L790 430 L450 555 Z" fill="#071b8c" opacity=".75"/>
+ <path d="M590 82 L560 455 L790 430 L450 555 Z" fill="#1646d9" opacity=".75"/>
 </g>
 <g fill="none" stroke="#28dfff" stroke-width="7" opacity=".9">
  <path d="M120 490 l70 -40 20 -65 48 -28 22 -80 58 -34"/>
