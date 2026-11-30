@@ -115,6 +115,20 @@ jobs:
           manifest = Path('android/app/src/main/AndroidManifest.xml')
           if not manifest.exists() or 'MainActivity' not in manifest.read_text():
               raise SystemExit('Android manifest does not declare MainActivity')
+          # Rewrite activity name to an absolute class name; relative names can
+          # resolve against a stale generated manifest/package during scaffold changes.
+          manifest_text = manifest.read_text()
+          manifest_text, manifest_matches = re.subn(
+              r'(android:name\\s*=\\s*["\\'])[^"\\']*MainActivity(["\\'])',
+              r'\\g<1>com.dejavu.chat.MainActivity\\g<2>',
+              manifest_text,
+              count=1,
+          )
+          if manifest_matches != 1:
+              raise SystemExit('Could not normalize manifest MainActivity name')
+          manifest.write_text(manifest_text)
+          if 'com.dejavu.chat.MainActivity' not in manifest_text:
+              raise SystemExit('Manifest activity class normalization verification failed')
           # Ensure the declared activity resolves to the namespace and class packaged in this APK.
           if not target.exists() or 'package com.dejavu.chat' not in target.read_text():
               raise SystemExit('Normalized MainActivity file is missing or has the wrong package')
