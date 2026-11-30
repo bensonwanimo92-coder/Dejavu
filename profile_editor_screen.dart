@@ -4,7 +4,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../services/media_storage_service.dart';
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:image_picker/image_picker.dart';
 
 class ProfileEditorScreen extends StatefulWidget {
@@ -164,7 +163,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
             return ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.alternate_email),
-              title: Text(handle.isEmpty ? 'Username not set' : '@' + handle),
+              title: Text(handle.isEmpty ? 'Username not set' : '@$handle'),
               subtitle: const Text('Your public De~javu username'),
             );
           },
