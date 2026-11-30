@@ -2,7 +2,7 @@
 
 Branch: `upgrade/full-redesign`
 Baseline: Build #118 / notebook checkpoint (2026-11-30)
-Status legend: [x] verified in this branch; [~] source groundwork/audit only; [ ] outstanding
+Status legend: [x] completed; [~] partial/source-only; [ ] outstanding\n\n## Live progress tracker\n- Branch checkpoint: 2026-11-30\n- Current stage: UI groundwork and CI repair\n- CI: Run #124 compiling/analyzing after fixing Run #120/#123 analyzer syntax error (pending result)\n- Verified milestones: branch/checklist isolation, initial palette, chat-list presentation/new-chat entry, Moments basic viewing source, home tab transitions\n- Not yet verified: successful APK build, runtime/device behavior, Firebase permissions/security
 
 ## Guardrails / checkpoint
 - [x] Branch isolated from `main`
@@ -10,7 +10,7 @@ Status legend: [x] verified in this branch; [~] source groundwork/audit only; [ 
 - [x] Baseline and existing feature inventory reviewed
 - [ ] Preserve existing features and verify regressions
 - [ ] Commit each coherent phase
-- [~] CI exposed and fixed a chat-list syntax error; rerun analyzer and release APK CI pending
+- [~] CI detected chat-list syntax error; corrected in commit 19e2d630; Run #124 validation pending
 - [ ] Device testing (requires user; no emulator/device test without permission)
 
 ## Phase 0 — Baseline validation
@@ -47,7 +47,7 @@ Status legend: [x] verified in this branch; [~] source groundwork/audit only; [ 
 - [ ] Compression/low-data controls
 
 ## Phase 4 — Home/navigation
-- [~] Animated tab fade and selected icon states added
+- [x] Animated tab fade and selected icon states added (source committed)
 - [ ] Improve shortcuts and discovery
 - [ ] Reduce clutter; accessible gesture alternatives
 
