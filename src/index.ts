@@ -9,7 +9,7 @@ export interface Env {
 const cors = (env: Env) => ({
   'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN || '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Content-Type, X-Media-Scope',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Content-Type, X-Media-Scope, X-Conversation-Id',
   'Access-Control-Max-Age': '86400',
 });
 async function authenticatedUid(request: Request, env: Env): Promise<string | null> {
