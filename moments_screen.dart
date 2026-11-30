@@ -70,6 +70,7 @@ class MomentsScreen extends StatelessWidget {
     final uid = user.uid;
     String? mediaUrl;
     String caption = '';
+    var uploadDialogOpen = false;
 
     try {
       if (choice == 'text') {
@@ -96,6 +97,7 @@ class MomentsScreen extends StatelessWidget {
         final contentType = isPhoto ? 'image/jpeg' : 'video/mp4';
         final ref = FirebaseStorage.instance.ref('moments/$uid/${DateTime.now().microsecondsSinceEpoch}.$extension');
         final task = ref.putFile(file, SettableMetadata(contentType: contentType));
+        uploadDialogOpen = true;
         showDialog<void>(
           context: context,
           barrierDismissible: false,
@@ -117,7 +119,8 @@ class MomentsScreen extends StatelessWidget {
         );
         final uploaded = await task;
         mediaUrl = await uploaded.ref.getDownloadURL();
-        if (context.mounted) Navigator.of(context).pop();
+        if (context.mounted && uploadDialogOpen) Navigator.of(context).pop();
+        uploadDialogOpen = false;
       }
 
       await FirebaseFirestore.instance.collection('moments').add({
@@ -135,7 +138,7 @@ class MomentsScreen extends StatelessWidget {
     } catch (error) {
       if (context.mounted) {
         // Close the upload progress dialog if it is still on screen.
-        if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+        if (uploadDialogOpen && Navigator.of(context).canPop()) Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not post moment: $error')));
       }
     }
