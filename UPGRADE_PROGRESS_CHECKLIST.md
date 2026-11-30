@@ -6,6 +6,7 @@ Status legend: [x] verified in this branch; [~] source groundwork/audit only; [ 
 
 ## Guardrails / checkpoint
 - [x] Branch isolated from `main`
+- [x] Progress checklist committed to branch
 - [x] Baseline and existing feature inventory reviewed
 - [ ] Preserve existing features and verify regressions
 - [ ] Commit each coherent phase
@@ -21,7 +22,7 @@ Status legend: [x] verified in this branch; [~] source groundwork/audit only; [ 
 - [ ] Record actual defects
 
 ## Phase 1 — Design system
-- [ ] De~javu navy/blue + cyan and restrained purple tokens
+- [x] Initial app-wide De~javu navy/blue + cyan/purple palette applied (theme groundwork; centralized tokens still pending)
 - [ ] Typography, spacing, surfaces, icon consistency
 - [ ] Accessibility/contrast/touch targets/reduced motion
 - [ ] Reusable UI components and transition conventions
