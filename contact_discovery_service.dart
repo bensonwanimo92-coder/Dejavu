@@ -1,28 +1,31 @@
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// Username search and contact update inbox. Search is server-mediated and
-/// returns only the minimum public identity fields, not private profile data.
+/// Username discovery uses Firestore directly, avoiding a Cloud Function.
+/// Username reservation remains transactional in ProfileService.
 class ContactDiscoveryService {
-  ContactDiscoveryService({FirebaseFunctions? functions, FirebaseFirestore? firestore})
-      : _functions = functions ?? FirebaseFunctions.instance,
-        _db = firestore ?? FirebaseFirestore.instance;
-  final FirebaseFunctions _functions;
+  ContactDiscoveryService({FirebaseFirestore? firestore})
+      : _db = firestore ?? FirebaseFirestore.instance;
   final FirebaseFirestore _db;
-  String get _uid => FirebaseAuth.instance.currentUser?.uid ?? (throw StateError('Sign in first'));
+  String get _uid => FirebaseAuth.instance.currentUser?.uid ??
+      (throw StateError('Sign in first'));
 
   Future<Map<String, dynamic>> searchUsername(String username) async {
     final normalized = username.trim().replaceFirst(RegExp(r'^@'), '').toLowerCase();
-    if (!RegExp(r'^[a-z0-9_]{3,24}$').hasMatch(normalized)) throw ArgumentError('Invalid username');
-    final result = await _functions.httpsCallable('lookupUsername').call({'username': normalized});
-    return Map<String, dynamic>.from(result.data as Map);
+    if (!RegExp(r'^[a-z0-9_]{3,24}$').hasMatch(normalized)) {
+      throw ArgumentError('Invalid username');
+    }
+    final snap = await _db.collection('usernames').doc(normalized).get();
+    if (!snap.exists || snap.data()?['uid'] is! String) return {'found': false};
+    return {'found': true, 'uid': snap.data()!['uid'], 'username': normalized};
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> usernameChangeInbox() =>
       _db.collection('users').doc(_uid).collection('contacts').snapshots();
 
+  /// Spark-only deployments currently have no server-side acknowledgement
+  /// endpoint. Keep this explicit rather than silently reporting success.
   Future<void> acknowledgeChange(String contactUid, String changeId) async {
-    await _functions.httpsCallable('acknowledgeUsernameChangeEvent').call({'contactUid': contactUid, 'changeId': changeId});
+    throw StateError('Username-change acknowledgement requires a backend endpoint and is not available on the Spark-only client.');
   }
 }
