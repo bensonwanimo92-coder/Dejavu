@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
+import '../services/media_storage_service.dart';
 import 'package:video_player/video_player.dart';
 
 class MomentsScreen extends StatelessWidget {
@@ -96,32 +96,33 @@ class MomentsScreen extends StatelessWidget {
         if (!context.mounted) return;
         final extension = isPhoto ? 'jpg' : 'mp4';
         final contentType = isPhoto ? 'image/jpeg' : 'video/mp4';
-        final ref = FirebaseStorage.instance.ref('moments/$uid/${DateTime.now().microsecondsSinceEpoch}.$extension');
-        final task = ref.putFile(file, SettableMetadata(contentType: contentType));
+        final progress = ValueNotifier<double>(0);
         uploadDialogOpen = true;
         showDialog<void>(
           context: context,
           barrierDismissible: false,
           builder: (dialogContext) => AlertDialog(
             title: Text(isPhoto ? 'Uploading photo' : 'Uploading video'),
-            content: StreamBuilder<TaskSnapshot>(
-              stream: task.snapshotEvents,
-              builder: (context, snapshot) {
-                final progress = snapshot.hasData && snapshot.data!.totalBytes > 0
-                    ? snapshot.data!.bytesTransferred / snapshot.data!.totalBytes : 0.0;
-                return Column(mainAxisSize: MainAxisSize.min, children: [
-                  LinearProgressIndicator(value: progress),
-                  const SizedBox(height: 10),
-                  Text('${(progress * 100).round()}%'),
-                ]);
-              },
+            content: ValueListenableBuilder<double>(
+              valueListenable: progress,
+              builder: (context, value, _) => Column(mainAxisSize: MainAxisSize.min, children: [
+                LinearProgressIndicator(value: value),
+                const SizedBox(height: 10),
+                Text('${(value * 100).round()}%'),
+              ]),
             ),
           ),
         );
-        final uploaded = await task;
-        mediaUrl = await uploaded.ref.getDownloadURL();
-        if (context.mounted && uploadDialogOpen) Navigator.of(context).pop();
-        uploadDialogOpen = false;
+        try {
+          mediaUrl = await MediaStorageService().upload(
+            file: file, contentType: contentType, scope: 'moments',
+            onProgress: (value) => progress.value = value,
+          );
+        } finally {
+          progress.dispose();
+          if (context.mounted && uploadDialogOpen) Navigator.of(context).pop();
+          uploadDialogOpen = false;
+        }
       }
 
       await FirebaseFirestore.instance.collection('moments').add({
