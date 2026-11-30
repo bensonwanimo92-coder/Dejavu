@@ -191,14 +191,13 @@ class DeJavuCallsScreen extends StatelessWidget {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return const Center(child: Text('Sign in to make calls.'));
     final stream = FirebaseFirestore.instance.collection('calls')
-      .where('calleeUid', isEqualTo: uid).where('status', isEqualTo: 'ringing')
-      .orderBy('createdAt', descending: true).limit(30).snapshots();
+      .where('calleeUid', isEqualTo: uid).limit(30).snapshots();
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: stream,
       builder: (context, snapshot) {
         if (snapshot.hasError) return Center(child: Text('Calls unavailable: ${snapshot.error}'));
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-        final docs = snapshot.data!.docs;
+        final docs = snapshot.data!.docs.where((doc) => doc.data()['status'] == 'ringing').toList();
         if (docs.isEmpty) return const Center(child: Text('No incoming calls.'));
         return ListView(padding: const EdgeInsets.all(16), children: [
           const Text('Incoming calls', style: TextStyle(fontWeight: FontWeight.bold)),
