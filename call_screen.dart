@@ -52,11 +52,16 @@ class _DeJavuCallScreenState extends State<DeJavuCallScreen> {
     try {
       await _local.initialize();
       await _remote.initialize();
+      final iceServers = <Map<String, dynamic>>[
+        {'urls': 'stun:stun.l.google.com:19302'},
+        {'urls': 'stun:stun1.l.google.com:19302'},
+      ];
+      final turnUrl = const String.fromEnvironment('DEJAVU_TURN_URL');
+      if (turnUrl.isNotEmpty) {
+        iceServers.add({'urls': turnUrl});
+      }
       _peer = await createPeerConnection({
-        'iceServers': [
-          {'urls': 'stun:stun.l.google.com:19302'},
-          {'urls': 'stun:stun1.l.google.com:19302'},
-        ],
+        'iceServers': iceServers,
         'sdpSemantics': 'unified-plan',
       });
       _peer!.onIceCandidate = (candidate) async {
@@ -84,7 +89,10 @@ class _DeJavuCallScreenState extends State<DeJavuCallScreen> {
         await _call.update({'offer': offer.toMap(), 'updatedAt': FieldValue.serverTimestamp()});
         _listenCandidates('calleeCandidates');
       } else {
-        final snap = await _call.get();
+        var snap = await _call.get();
+        if (snap.data()?['offer'] is! Map) {
+          snap = await _call.snapshots().firstWhere((s) => s.data()?['offer'] is Map);
+        }
         final offer = snap.data()?['offer'] as Map<String, dynamic>?;
         if (offer == null) throw StateError('Call offer is missing.');
         await _peer!.setRemoteDescription(RTCSessionDescription(offer['sdp'] as String?, offer['type'] as String?));
