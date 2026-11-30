@@ -41,10 +41,10 @@ class FirebaseStartupFailure extends StatelessWidget {
         theme: ThemeData(
           brightness: Brightness.dark,
           colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xffef6c00),
-            brightness: Brightness.light,
+            seedColor: const Color(0xff1746b8),
+            brightness: Brightness.dark,
           ),
-          scaffoldBackgroundColor: const Color(0xfffafafa),
+          scaffoldBackgroundColor: const Color(0xff081735),
           useMaterial3: true,
         ),
         home: Scaffold(
@@ -98,8 +98,8 @@ class DeJavuApp extends StatelessWidget {
           colorScheme: ColorScheme.fromSeed(
             seedColor: const Color(0xffef6c00),
             brightness: Brightness.light,
-          ).copyWith(primary: const Color(0xffef6c00), secondary: const Color(0xff1565c0), error: const Color(0xffc62828)),
-          scaffoldBackgroundColor: const Color(0xfffafafa),
+          ).copyWith(primary: const Color(0xff42d8ff), secondary: const Color(0xff7c83ff), error: const Color(0xffc62828)),
+          scaffoldBackgroundColor: const Color(0xff081735),
           useMaterial3: true,
         ),
         home: const DeJavuSplash(),
