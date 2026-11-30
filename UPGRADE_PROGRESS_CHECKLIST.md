@@ -7,9 +7,9 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding
 ## Live progress tracker
 - Branch checkpoint: 2026-11-30
 - Current stage: connected UI, media workflow, and release validation
-- CI: Run #130 (ID 46433363419) completed successfully for commit bae9f71; Moments and chat media updates are queued for fresh branch validation
-- Source milestones: branch/checklist isolation; navy/cyan/purple app theme; chat list/navigation; timestamps and receipt indicators; photo/video/voice-note chat upload and playback; Moments camera/gallery capture, captions, progress and immersive viewer; Firebase profile timestamp rule correction and restricted Moment updates
-- Not yet verified on latest commit: APK completion, runtime/device behavior, Firebase deployment and full rules test suite
+- CI: Run #146 (ID 46436019309) passed Dart analysis and is building the release APK; latest rule and reply changes are validating in Run #149 (ID 46436316177)
+- Source milestones: branch/checklist isolation; navy/cyan/purple theme; chat timestamps, receipts and reaction summaries; photo/video/voice-note sending and playback; Spark-compatible Firestore reply/reaction/pin/edit/delete actions; Moments camera/gallery, captions, upload progress and immersive viewer; Storage rules formatting and profile/translation preference rule fixes
+- Not yet verified: final latest-commit APK, device behavior, Firebase rule deployment and rule-emulator tests
 
 ## Guardrails / checkpoint
 - [x] Branch isolated from `main`
@@ -71,7 +71,7 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding
 ## Phase 6 — Communication/calls
 - [~] Voice-note recording, upload and playback implemented in source with microphone permission and AAC upload; latest CI/device validation pending
 - [ ] Calls UI/history
-- [ ] Actual audio/video calling infrastructure and deployment feasibility
+- [ ] Actual audio/video calling infrastructure (provider/signaling, TURN and Android device validation still required)
 - [ ] Explicitly mark server/infrastructure/device blockers
 
 ## Phase 7 — Micro-interactions
@@ -83,7 +83,7 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding
 - [ ] Automated tests feasible for affected features
 - [ ] Firestore/Storage security review and tests
 - [ ] Accessibility/low-resource review
-- [ ] Privacy/security architecture gaps documented
+- [~] Remaining gaps documented: Moments audience enforcement, preference enforcement, callable-backed group/contact workflows on Spark, translation provider, calling infrastructure and rule-emulator coverage
 - [ ] Analyzer passes
 - [ ] Release APK build succeeds
 - [ ] Artifact verified and linked

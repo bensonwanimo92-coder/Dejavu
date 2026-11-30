@@ -128,3 +128,19 @@ Privacy/presence groundwork: private privacy-settings persistence and best-effor
 - [x] Voice-note upload uses authenticated conversation-scoped Storage path and publishes constrained media message metadata.
 - [x] Chat media bubble includes audio playback controls.
 - [ ] CI build, microphone permission prompt, playback and Firebase Storage/rules device verification.
+
+
+## Spark-compatible chat interaction pass — 2026-11-30 (source-level)
+- [x] Reply messages created transactionally in Firestore with parent-message quote validation.
+- [x] Reactions stored per-user under each message with allowlisted emoji and member-only rules.
+- [x] Pin/unpin constrained to the three pin metadata fields and authenticated conversation members.
+- [x] Edit/delete moved from callable Cloud Functions to sender-authorized Firestore updates/deletes.
+- [x] Chat UI displays aggregate reaction counts.
+- [x] Storage rules line endings normalized; Firestore user-document allowlist includes profile update and translation preference fields with constrained translation settings.
+- [ ] Deploy and emulator-test Firestore/Storage rules; verify Spark-project behavior on Android.
+
+## Remaining integration blockers
+- Actual voice/video calls require a signaling/media transport implementation and reliable TURN infrastructure; no production calling provider credentials are configured.
+- Universal translation currently stores preferences only; no translation engine/provider is connected.
+- Moments audience privacy preferences are stored but not yet enforced in Moment reads/queries; treat as incomplete.
+- Group/contact/QR features still contain callable Cloud Functions dependencies and need Spark-compatible replacements or an explicitly approved backend plan.

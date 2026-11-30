@@ -47,3 +47,10 @@
 - Added in-chat AAC recording with recording timer, stop-and-send, Storage upload progress and Firestore media-message publication.
 - Added microphone permission to the generated Android manifest and audio playback controls to voice-note bubbles.
 - This is source-level implementation pending the latest CI build and real Android permission/audio playback verification.
+
+
+## 2026-11-30 — Spark-compatible messaging and rules alignment
+- Replaced callable-backed core reply, reaction, pin, edit and delete client operations with Firestore-native transactions/writes and constrained rules, avoiding callable Cloud Functions for those chat actions on the Spark plan.
+- Added per-user reaction documents and aggregate reaction display.
+- Corrected Storage rules line endings; constrained owner translation preference data in Firestore rules.
+- Remaining blockers are explicit: call transport/TURN, translation engine provider, Moments audience enforcement, callable-backed group/contact workflows and rule-emulator/device verification.
