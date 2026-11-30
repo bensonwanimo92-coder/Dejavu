@@ -38,7 +38,7 @@ Status legend: [x] verified in this branch; [~] source groundwork/audit only; [ 
 
 ## Phase 3 — Moments
 - [ ] Immersive story viewer/progress/swipe
-- [ ] Real photo and video playback
+- [~] Text/photo/video view routes and video play/pause implemented in source (compile/device verification pending)\n- [ ] Real photo and video playback
 - [ ] Text/photo/video compose, preview and caption
 - [ ] Upload progress, cancellation/retry
 - [ ] Reactions/replies
@@ -47,7 +47,7 @@ Status legend: [x] verified in this branch; [~] source groundwork/audit only; [ 
 - [ ] Compression/low-data controls
 
 ## Phase 4 — Home/navigation
-- [ ] Refine navigation and active states
+- [~] Animated tab fade and selected icon states added
 - [ ] Improve shortcuts and discovery
 - [ ] Reduce clutter; accessible gesture alternatives
 
