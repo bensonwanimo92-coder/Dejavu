@@ -8,8 +8,8 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding
 - Branch checkpoint: 2026-11-30
 - Current stage: username/profile integration, Spark-compatible media backend, WebRTC calling, and release validation
 - CI: Earlier analysis exposed malformed username availability insertion and 10 lint findings; profile service was rewritten cleanly and lint findings fixed. Latest branch build is pending after the consolidated changes.
-- Source milestones: branch/checklist isolation; navy/cyan/purple theme; live username availability during onboarding, username lookup and direct-chat launch; profile editor with R2 photo upload; Moments photo/video upload through authenticated Cloudflare R2 Worker with progress; WebRTC audio/video peer calls with Firestore offer/answer/ICE signaling; optional short-lived Cloudflare TURN credentials; chat voice notes, media, replies, reactions, pin/edit/delete.
-- Not yet verified: latest-commit APK, R2 Worker/bucket deployment and endpoint variable, TURN secrets (paid relay not approved), two-device call tests, Firebase rules deployment/emulator tests, and Android device regression tests.
+- Source milestones: branch/checklist isolation; navy/cyan/purple theme; live username availability during onboarding, username lookup and direct-chat launch; profile editor with R2 photo upload; Moments photo/video upload through authenticated Cloudflare R2 Worker with progress; WebRTC audio/video peer calls with Firestore offer/answer/ICE signaling; Metered Open Relay free TURN credential integration (Worker endpoint; owner account/key and deployment pending); chat voice notes, media, replies, reactions, pin/edit/delete.
+- Not yet verified: latest-commit APK, R2 Worker/bucket deployment and endpoint variable, Metered Open Relay free account/API key and Worker deployment, two-device call tests, Firebase rules deployment/emulator tests, and Android device regression tests.
 
 ## Guardrails / checkpoint
 - [x] Branch isolated from `main`
@@ -71,7 +71,7 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding
 ## Phase 6 — Communication/calls
 - [~] Voice-note recording, upload and playback implemented in source with microphone permission and AAC upload; latest CI/device validation pending
 - [ ] Calls UI/history
-- [ ] Actual audio/video calling infrastructure (provider/signaling, TURN and Android device validation still required)
+- [~] WebRTC peer signalling and Metered Open Relay free TURN integration added in Worker source; owner must create free Metered account, configure app name/API key in Worker, deploy and complete two-device tests. STUN remains fallback. No paid Cloudflare TURN.
 - [ ] Explicitly mark server/infrastructure/device blockers
 
 ## Phase 7 — Micro-interactions
@@ -89,3 +89,10 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding
 - [ ] Artifact verified and linked
 - [ ] User-device regression testing after delivery
 - [ ] Changelog/checkpoint and integration PR ready
+
+## Metered Open Relay decision (2026-11-30)
+- [x] Owner approved Metered Open Relay free tier only; no paid Cloudflare TURN or paid Metered upgrade.
+- [~] Worker source now requests Open Relay ICE servers from Metered using server-side configuration; credentials are not embedded in the APK.
+- [ ] Owner creates free Metered account and supplies app name/API key through Cloudflare Worker settings.
+- [ ] Deploy Worker and validate TURN credentials.
+- [ ] Monitor 20 GB/month free TURN allowance and verify no billing/overage option is enabled.
