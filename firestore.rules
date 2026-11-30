@@ -24,13 +24,18 @@ service cloud.firestore {
         && request.resource.data.deliveryState == 'pending';
     }
     function validTextMessage() {
-      return request.resource.data.keys().hasOnly(['senderId','text','createdAt','status'])
+      return request.resource.data.keys().hasOnly(['senderId','text','createdAt','status','replyToId','replyToText'])
         && request.resource.data.senderId == request.auth.uid
         && request.resource.data.text is string
         && request.resource.data.text.size() > 0
         && request.resource.data.text.size() <= 4000
         && request.resource.data.status == 'sent'
-        && request.resource.data.createdAt == request.time;
+        && request.resource.data.createdAt == request.time
+        && (('replyToId' in request.resource.data) == ('replyToText' in request.resource.data))
+        && (!('replyToId' in request.resource.data) || (request.resource.data.replyToId is string
+          && request.resource.data.replyToId.size() > 0
+          && request.resource.data.replyToText is string
+          && request.resource.data.replyToText.size() <= 500));
     }
 
     match /users/{uid} {
@@ -112,15 +117,34 @@ service cloud.firestore {
       match /messages/{messageId} {
         allow read: if member(chatId);
         allow create: if member(chatId) && (validTextMessage() || validMediaMessage())
+          && (!('replyToId' in request.resource.data) || (exists(/databases/$(database)/documents/conversations/$(chatId)/messages/$(request.resource.data.replyToId))
+            && get(/databases/$(database)/documents/conversations/$(chatId)/messages/$(request.resource.data.replyToId)).data.text == request.resource.data.replyToText))
           && (get(/databases/$(database)/documents/conversations/$(chatId)).data.type == 'group'
             || (!blocked(request.auth.uid, get(/databases/$(database)/documents/conversations/$(chatId)).data.members[0])
               && !blocked(request.auth.uid, get(/databases/$(database)/documents/conversations/$(chatId)).data.members[1])));
-        allow update: if member(chatId) && resource.data.senderId == request.auth.uid
-          && request.resource.data.senderId == resource.data.senderId
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text'])
-          && request.resource.data.text is string && request.resource.data.text.size() > 0
-          && request.resource.data.text.size() <= 4000;
+        allow update: if member(chatId) && (
+          (resource.data.senderId == request.auth.uid
+            && request.resource.data.senderId == resource.data.senderId
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text'])
+            && request.resource.data.text is string && request.resource.data.text.size() > 0
+            && request.resource.data.text.size() <= 4000)
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinned','pinnedBy','pinnedAt'])
+            && request.resource.data.pinned is bool
+            && request.resource.data.pinnedBy == request.auth.uid
+            && (request.resource.data.pinned
+              ? request.resource.data.pinnedAt == request.time
+              : request.resource.data.pinnedAt == null))
+        );
         allow delete: if member(chatId) && resource.data.senderId == request.auth.uid;
+        match /reactions/{reactionUid} {
+          allow read: if member(chatId);
+          allow create, update: if member(chatId) && request.auth.uid == reactionUid
+            && request.resource.data.keys().hasOnly(['uid','emoji','createdAt'])
+            && request.resource.data.uid == reactionUid
+            && request.resource.data.emoji in ['👍','❤️','😂','😮','😢','🙏','🔥','🎉']
+            && request.resource.data.createdAt == request.time;
+          allow delete: if member(chatId) && request.auth.uid == reactionUid;
+        }
         match /receipts/{receiptUid} {
           allow read: if member(chatId);
           allow create, update: if member(chatId) && request.auth.uid == receiptUid
