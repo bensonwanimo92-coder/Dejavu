@@ -176,9 +176,12 @@ service cloud.firestore {
         return signedIn() && (request.auth.uid == resource.data.callerUid || request.auth.uid == resource.data.calleeUid);
       }
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['callerUid','calleeUid','callerName','calleeName','media','status','createdAt','updatedAt'])
+        && request.resource.data.keys().hasOnly(['conversationId','callerUid','calleeUid','callerName','calleeName','media','status','createdAt','updatedAt'])
+        && request.resource.data.conversationId is string
+        && member(request.resource.data.conversationId)
         && request.resource.data.callerUid == request.auth.uid
         && request.resource.data.calleeUid is string && request.resource.data.calleeUid != request.auth.uid
+        && request.resource.data.calleeUid in get(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)).data.members
         && request.resource.data.media in ['audio','video']
         && request.resource.data.status == 'ringing'
         && request.resource.data.createdAt == request.time;
@@ -186,17 +189,25 @@ service cloud.firestore {
       allow update: if participant()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offer','answer','status','acceptedAt','endedAt','updatedAt'])
         && (request.auth.uid == resource.data.callerUid
-          ? (('offer' in request.resource.data && request.resource.data.status == resource.data.status) || request.resource.data.status == 'ended')
-          : (('answer' in request.resource.data && request.resource.data.status == 'accepted') || request.resource.data.status in ['declined','ended']));
+          ? ((('offer' in request.resource.data) && request.resource.data.offer is map
+              && request.resource.data.offer.sdp is string && request.resource.data.offer.sdp.size() <= 20000
+              && request.resource.data.status == resource.data.status) || request.resource.data.status == 'ended')
+          : (((('answer' in request.resource.data) && request.resource.data.answer is map
+              && request.resource.data.answer.sdp is string && request.resource.data.answer.sdp.size() <= 20000)
+              && request.resource.data.status == 'accepted') || request.resource.data.status in ['declined','ended']));
       allow delete: if false;
       match /callerCandidates/{candidateId} {
         allow read: if signedIn() && request.auth.uid in [get(/databases/$(database)/documents/calls/$(callId)).data.callerUid,get(/databases/$(database)/documents/calls/$(callId)).data.calleeUid];
-        allow create: if signedIn() && request.auth.uid == get(/databases/$(database)/documents/calls/$(callId)).data.callerUid;
+        allow create: if signedIn() && request.auth.uid == get(/databases/$(database)/documents/calls/$(callId)).data.callerUid
+          && request.resource.data.keys().hasOnly(['candidate','sdpMid','sdpMLineIndex','usernameFragment'])
+          && request.resource.data.candidate is string && request.resource.data.candidate.size() <= 2000;
         allow update, delete: if false;
       }
       match /calleeCandidates/{candidateId} {
         allow read: if signedIn() && request.auth.uid in [get(/databases/$(database)/documents/calls/$(callId)).data.callerUid,get(/databases/$(database)/documents/calls/$(callId)).data.calleeUid];
-        allow create: if signedIn() && request.auth.uid == get(/databases/$(database)/documents/calls/$(callId)).data.calleeUid;
+        allow create: if signedIn() && request.auth.uid == get(/databases/$(database)/documents/calls/$(callId)).data.calleeUid
+          && request.resource.data.keys().hasOnly(['candidate','sdpMid','sdpMLineIndex','usernameFragment'])
+          && request.resource.data.candidate is string && request.resource.data.candidate.size() <= 2000;
         allow update, delete: if false;
       }
     }
