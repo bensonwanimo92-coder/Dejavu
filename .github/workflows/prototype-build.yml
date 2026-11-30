@@ -2,7 +2,7 @@ name: De~javu Android APK Builds
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, upgrade/full-redesign]
 permissions:
   contents: read
 jobs:
