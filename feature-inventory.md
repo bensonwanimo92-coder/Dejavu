@@ -144,3 +144,20 @@ Privacy/presence groundwork: private privacy-settings persistence and best-effor
 - Universal translation currently stores preferences only; no translation engine/provider is connected.
 - Moments audience privacy preferences are stored but not yet enforced in Moment reads/queries; treat as incomplete.
 - Group/contact/QR features still contain callable Cloud Functions dependencies and need Spark-compatible replacements or an explicitly approved backend plan.
+
+
+## Username, R2 media and calling — 2026-11-30 (source-level)
+- [x] Username availability check queries the authoritative `usernames/{username}` reservation before submission.
+- [x] Username reservation remains transactional; username lookup launches direct chat from the New Chat dialog.
+- [x] Profile editor now shows the public username and sends avatar uploads to an authenticated Cloudflare R2 Worker instead of Firebase Storage.
+- [x] Photo/video Moments upload to R2 with upload progress; Firestore stores the public media URL and 24-hour expiry metadata.
+- [x] Worker verifies Firebase ID tokens, owner-scopes R2 object keys, restricts media scopes/types and enforces actual byte limits (5 MB profile, 30 MB Moments).
+- [x] WebRTC audio/video calling UI, media capture, Firestore offer/answer/ICE signaling, mute/camera toggles and call teardown added.
+- [x] Incoming-call inbox added to Calls tab; calls are restricted to direct-chat participants by Firestore rules.
+- [x] Optional authenticated Worker endpoint issues short-lived Cloudflare TURN credentials; no paid TURN key is configured.
+- [ ] Deploy R2 bucket and Worker, set `FIREBASE_WEB_API_KEY` and `MEDIA_PUBLIC_BASE_URL`, then set GitHub Actions variable `DEJAVU_MEDIA_UPLOAD_URL`.
+- [ ] Deploy/test Firestore rules; configure paid TURN relay only with owner approval; two-device audio/video call tests.
+- [ ] Latest CI analyzer and APK build; device testing and full regression.
+
+## Explicit storage boundary
+- Profile photos and Moments no longer rely on Firebase Storage in source. Direct-chat attachments and voice-note uploads still use Firebase Storage and will fail while the Firebase project remains on Spark. Migrate those to authenticated R2/private media delivery before claiming all media uploads work on Spark.
