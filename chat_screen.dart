@@ -60,7 +60,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       final members = List<String>.from(conversation.data()?['members'] ?? const []);
       final peer = members.firstWhere((id) => id != uid, orElse: () => '');
       if (peer.isEmpty) throw StateError('Could not identify the other participant.');
-      final callId = await DeJavuCallService().createCall(peerUid: peer, peerName: widget.title, video: video);
+      final callId = await DeJavuCallService().createCall(conversationId: widget.chatId, peerUid: peer, peerName: widget.title, video: video);
       if (!mounted) return;
       await Navigator.push(context, MaterialPageRoute(builder: (_) => DeJavuCallScreen(
         callId: callId, peerUid: peer, peerName: widget.title, video: video, isCaller: true,
