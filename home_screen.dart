@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'chats_screen.dart';
 import 'moments_screen.dart';
 import 'settings_screen.dart';
+import '../services/call_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -23,7 +24,7 @@ class _HomeScreenState extends State<HomeScreen> {
       case 1:
         return const MomentsScreen();
       case 2:
-        return const _CallsPage();
+        return const DeJavuCallsScreen();
       default:
         return const SettingsScreen();
     }
@@ -76,20 +77,3 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class _CallsPage extends StatelessWidget {
-  const _CallsPage();
-
-  @override
-  Widget build(BuildContext context) => const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.call_outlined, size: 64),
-            SizedBox(height: 12),
-            Text('Calls'),
-            SizedBox(height: 8),
-            Text('Calling is not yet integrated.'),
-          ],
-        ),
-      );
-}
