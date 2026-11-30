@@ -6,13 +6,196 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:video_player/video_player.dart';
 
-class MomentsScreen extends StatelessWidget { const MomentsScreen({super.key});
- // ignore_for_file: use_build_context_synchronously
- Future<void> add(BuildContext context)async{final choice=await showModalBottomSheet<String>(context:context,builder:(c)=>SafeArea(child:Wrap(children:[ListTile(title:const Text('Photo moment'),leading:const Icon(Icons.photo),onTap:()=>Navigator.pop(c,'photo')),ListTile(title:const Text('Video moment'),leading:const Icon(Icons.video_library),onTap:()=>Navigator.pop(c,'video')),ListTile(title:const Text('Text moment'),leading:const Icon(Icons.text_fields),onTap:()=>Navigator.pop(c,'text'))])));if(choice==null)return;final uid=FirebaseAuth.instance.currentUser!.uid;String? mediaUrl;String? caption;
- try{if(choice=='text'){caption=await showDialog<String>(context:context,builder:(c){final t=TextEditingController();return AlertDialog(title:const Text('Write a moment'),content:TextField(controller:t,maxLength:600,decoration:const InputDecoration(hintText:'Share what is happening…')),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,t.text.trim()),child:const Text('Post'))]);});if(caption==null||caption.isEmpty)return;}else{final x=choice=='photo'?await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:80):await ImagePicker().pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:30));if(x==null)return;final ext=choice=='photo'?'jpg':'mp4';final ref=FirebaseStorage.instance.ref('moments/$uid/${DateTime.now().millisecondsSinceEpoch}.$ext');await ref.putFile(File(x.path),SettableMetadata(contentType:choice=='photo'?'image/jpeg':'video/mp4'));mediaUrl=await ref.getDownloadURL();caption='';}
- await FirebaseFirestore.instance.collection('moments').add({'uid':uid,'kind':choice,'mediaUrl':mediaUrl,'text':caption,'createdAt':FieldValue.serverTimestamp(),'expiresAt':Timestamp.fromDate(DateTime.now().add(const Duration(hours:24))),'views':[]});if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Moment posted')));}
- catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not post moment: $e')));}}
- @override Widget build(BuildContext context){final uid=FirebaseAuth.instance.currentUser?.uid;return Scaffold(floatingActionButton:FloatingActionButton.extended(onPressed:uid==null?null:()=>add(context),icon:const Icon(Icons.add),label:const Text('Add moment')),body:uid==null?const Center(child:Text('Sign in to view moments')):StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:FirebaseFirestore.instance.collection('moments').where('expiresAt',isGreaterThan:Timestamp.now()).orderBy('expiresAt').snapshots(),builder:(c,s){if(s.hasError)return Center(child:Text('Moments unavailable: ${s.error}'));if(!s.hasData)return const Center(child:CircularProgressIndicator());final docs=s.data!.docs;return ListView(padding:const EdgeInsets.all(12),children:[Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.add)),title:const Text('Create a Moment'),subtitle:const Text('Photo, video or text · expires after 24 hours'),onTap:()=>add(context))),for(final d in docs) ...[Builder(builder:(ctx){final data=d.data();final own=data['uid']==uid;final kind=data['kind']??'text';final caption=(data['text']??'') as String;return Card(clipBehavior:Clip.antiAlias,child:ListTile(leading:CircleAvatar(child:Icon(kind=='video'?Icons.play_circle_outline:kind=='photo'?Icons.image_outlined:Icons.text_fields)),title:Text(own?'Your Moment':'Moment'),subtitle:Text(caption.isNotEmpty?caption:(kind=='video'?'Video Moment':kind=='photo'?'Photo Moment':'Text Moment'),maxLines:2,overflow:TextOverflow.ellipsis),trailing:const Icon(Icons.chevron_right),onTap:()=>_openMoment(ctx,data)));})]]);}));}
+class MomentsScreen extends StatelessWidget {
+  const MomentsScreen({super.key});
+
+  Future<String?> _textPrompt(BuildContext context) async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Write a moment'),
+        content: TextField(
+          controller: controller,
+          maxLength: 600,
+          maxLines: 5,
+          decoration: const InputDecoration(hintText: 'Share what is happening…'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Post')),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result;
+  }
+
+  Future<String?> _captionPrompt(BuildContext context) async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Add a caption'),
+        content: TextField(
+          controller: controller,
+          maxLength: 240,
+          maxLines: 3,
+          decoration: const InputDecoration(hintText: 'Add a little context (optional)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Skip')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Continue')),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result;
+  }
+
+  Future<void> add(BuildContext context) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (c) => SafeArea(child: Wrap(children: [
+        ListTile(leading: const Icon(Icons.photo_library), title: const Text('Choose photo'), onTap: () => Navigator.pop(c, 'photo_gallery')),
+        ListTile(leading: const Icon(Icons.photo_camera), title: const Text('Take photo'), onTap: () => Navigator.pop(c, 'photo_camera')),
+        ListTile(leading: const Icon(Icons.video_library), title: const Text('Choose video'), onTap: () => Navigator.pop(c, 'video_gallery')),
+        ListTile(leading: const Icon(Icons.videocam), title: const Text('Record video (up to 30 seconds)'), onTap: () => Navigator.pop(c, 'video_camera')),
+        ListTile(leading: const Icon(Icons.text_fields), title: const Text('Text moment'), onTap: () => Navigator.pop(c, 'text')),
+      ])),
+    );
+    if (choice == null || !context.mounted) return;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final uid = user.uid;
+    String? mediaUrl;
+    String caption = '';
+
+    try {
+      if (choice == 'text') {
+        final text = await _textPrompt(context);
+        if (text == null || text.isEmpty || !context.mounted) return;
+        caption = text;
+      } else {
+        final isPhoto = choice.startsWith('photo');
+        final source = choice.endsWith('camera') ? ImageSource.camera : ImageSource.gallery;
+        final picker = ImagePicker();
+        final XFile? picked = isPhoto
+            ? await picker.pickImage(source: source, imageQuality: 82, maxWidth: 1600)
+            : await picker.pickVideo(source: source, maxDuration: const Duration(seconds: 30));
+        if (picked == null || !context.mounted) return;
+        final note = await _captionPrompt(context);
+        if (note == null || !context.mounted) return;
+        caption = note;
+        final file = File(picked.path);
+        final bytes = await file.length();
+        if (bytes <= 0 || bytes > 30 * 1024 * 1024) {
+          throw StateError('The selected media is empty or exceeds the 30 MB limit.');
+        }
+        final extension = isPhoto ? 'jpg' : 'mp4';
+        final contentType = isPhoto ? 'image/jpeg' : 'video/mp4';
+        final ref = FirebaseStorage.instance.ref('moments/$uid/${DateTime.now().microsecondsSinceEpoch}.$extension');
+        final task = ref.putFile(file, SettableMetadata(contentType: contentType));
+        showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(isPhoto ? 'Uploading photo' : 'Uploading video'),
+            content: StreamBuilder<TaskSnapshot>(
+              stream: task.snapshotEvents,
+              builder: (context, snapshot) {
+                final progress = snapshot.hasData && snapshot.data!.totalBytes > 0
+                    ? snapshot.data!.bytesTransferred / snapshot.data!.totalBytes : 0.0;
+                return Column(mainAxisSize: MainAxisSize.min, children: [
+                  LinearProgressIndicator(value: progress),
+                  const SizedBox(height: 10),
+                  Text('${(progress * 100).round()}%'),
+                ]);
+              },
+            ),
+          ),
+        );
+        final uploaded = await task;
+        mediaUrl = await uploaded.ref.getDownloadURL();
+        if (context.mounted) Navigator.of(context).pop();
+      }
+
+      await FirebaseFirestore.instance.collection('moments').add({
+        'uid': uid,
+        'kind': choice == 'text' ? 'text' : choice.startsWith('photo') ? 'photo' : 'video',
+        'mediaUrl': mediaUrl,
+        'text': caption,
+        'createdAt': FieldValue.serverTimestamp(),
+        'expiresAt': Timestamp.fromDate(DateTime.now().add(const Duration(hours: 24))),
+        'views': <String>[],
+      });
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Moment posted · expires in 24 hours')));
+      }
+    } catch (error) {
+      if (context.mounted) {
+        // Close the upload progress dialog if it is still on screen.
+        if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not post moment: $error')));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return const Center(child: Text('Sign in to view moments'));
+    return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => add(context),
+        icon: const Icon(Icons.add),
+        label: const Text('Add moment'),
+      ),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance.collection('moments')
+            .where('expiresAt', isGreaterThan: Timestamp.now())
+            .orderBy('expiresAt').snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return Center(child: Text('Moments unavailable: ${snapshot.error}'));
+          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          final docs = snapshot.data!.docs;
+          if (docs.isEmpty) {
+            return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.auto_awesome, size: 54, color: Color(0xff42d8ff)),
+              const SizedBox(height: 12),
+              const Text('Your moments start here'),
+              const SizedBox(height: 6),
+              const Text('Share a photo, short video or thought.'),
+              const SizedBox(height: 12),
+              FilledButton.icon(onPressed: () => add(context), icon: const Icon(Icons.add), label: const Text('Create a moment')),
+            ]));
+          }
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+            children: [
+              for (final doc in docs)
+                Builder(builder: (context) {
+                  final data = doc.data();
+                  final own = data['uid'] == uid;
+                  final kind = data['kind'] ?? 'text';
+                  final caption = data['text'] as String? ?? '';
+                  return Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      leading: CircleAvatar(child: Icon(kind == 'video' ? Icons.play_circle_outline : kind == 'photo' ? Icons.image_outlined : Icons.text_fields)),
+                      title: Text(own ? 'Your Moment' : 'Moment'),
+                      subtitle: Text(caption.isNotEmpty ? caption : kind == 'video' ? 'Video moment' : kind == 'photo' ? 'Photo moment' : 'Text moment', maxLines: 2, overflow: TextOverflow.ellipsis),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _openMoment(context, data),
+                    ),
+                  );
+                }),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
 Future<void> _openMoment(BuildContext context, Map<String, dynamic> data) async {
