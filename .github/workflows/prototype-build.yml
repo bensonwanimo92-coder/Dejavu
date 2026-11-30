@@ -104,7 +104,7 @@ jobs:
               raise SystemExit('Expected exactly one generated MainActivity.kt, found ' + str(len(activity_files)))
           activity = activity_files[0]
           body = activity.read_text()
-          body = re.sub(r'^package\\s+[^\\n]+', 'package com.dejavu.chat', body, count=1, flags=re.MULTILINE)
+          body = re.sub(r'^package\s+[^\n]+', 'package com.dejavu.chat', body, count=1, flags=re.MULTILINE)
           if not body.startswith('package com.dejavu.chat'):
               raise SystemExit('MainActivity package declaration normalization failed')
           target = Path('android/app/src/main/kotlin/com/dejavu/chat/MainActivity.kt')
