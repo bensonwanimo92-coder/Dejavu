@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -97,25 +96,23 @@ class _NewChatDialogState extends State<_NewChatDialog> {
       _error = null;
     });
     try {
-      final result = await FirebaseFunctions.instance
-          .httpsCallable('lookupUsername')
-          .call({'username': username});
-      final data = Map<String, dynamic>.from(result.data as Map);
-      if (data['found'] != true || data['uid'] is! String) {
-        throw StateError('User not found');
-      }
-      final otherUid = data['uid'] as String;
+      final mapping = await FirebaseFirestore.instance.collection('usernames').doc(username).get();
+      if (!mapping.exists || mapping.data()?['uid'] is! String) throw StateError('User not found');
+      final otherUid = mapping.data()!['uid'] as String;
+      final publicProfile = await FirebaseFirestore.instance.collection('publicProfiles').doc(otherUid).get();
+      final otherDisplayName = publicProfile.data()?['displayName'] is String
+          ? publicProfile.data()!['displayName'] as String : username;
       if (otherUid == FirebaseAuth.instance.currentUser?.uid) {
         throw StateError('Cannot chat with yourself');
       }
       final chatId = await ConversationService()
-          .openDirect(otherUid, otherDisplayName: username);
+          .openDirect(otherUid, otherDisplayName: otherDisplayName);
       if (!mounted) return;
       Navigator.pop(context);
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => ChatScreen(chatId: chatId, title: username),
+          builder: (_) => ChatScreen(chatId: chatId, title: otherDisplayName),
         ),
       );
     } catch (_) {
