@@ -157,6 +157,18 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
           icon: const Icon(Icons.photo_camera),
           label: const Text('Change profile photo'),
         )),
+                FutureBuilder<Map<String, dynamic>?>(
+          future: FirebaseFirestore.instance.collection('users').doc(FirebaseAuth.instance.currentUser?.uid).get().then((s) => s.data()),
+          builder: (context, snapshot) {
+            final handle = snapshot.data?['username'] as String? ?? '';
+            return ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.alternate_email),
+              title: Text(handle.isEmpty ? 'Username not set' : '@' + handle),
+              subtitle: const Text('Your public De~javu username'),
+            );
+          },
+        ),
         TextField(
           controller: name, maxLength: 60,
           decoration: const InputDecoration(labelText: 'Display name'),
