@@ -13,17 +13,17 @@ class ChatsScreen extends StatelessWidget {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return const Scaffold(body: Center(child: Text('Sign in to view chats.')));
     final chats = FirebaseFirestore.instance.collection('users').doc(user.uid).collection('chats').orderBy('updatedAt', descending: true).snapshots();
-    return Scaffold(appBar: AppBar(title: const Text('Chats')),
+    return Scaffold(appBar: AppBar(title: const Text('De~javu'), actions: [IconButton(tooltip: 'Find or add contact', icon: const Icon(Icons.person_add_alt_1), onPressed: () => showDialog<void>(context: context, builder: (_) => const _NewChatDialog()))]),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(stream: chats, builder: (context, snapshot) {
         if (snapshot.hasError) return Center(child: Text('Unable to load chats: ${snapshot.error}'));
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
         final docs = snapshot.data!.docs;
         if (docs.isEmpty) return const Center(child: Text('Your chats will appear here.'));
-        return ListView.separated(itemCount: docs.length, separatorBuilder: (_, __) => const Divider(height: 1),
+        return ListView.separated(padding: const EdgeInsets.fromLTRB(12, 8, 12, 88), itemCount: docs.length, separatorBuilder: (_, __) => const SizedBox(height: 8),
           itemBuilder: (context, index) { final doc=docs[index]; final data=doc.data(); final title=data['title'] is String?data['title'] as String:'Conversation'; final last=data['lastMessage'] is String?data['lastMessage'] as String:'';
-            return ListTile(leading: const CircleAvatar(child: Icon(Icons.person_outline)),title: Text(title),subtitle: Text(last,maxLines:1,overflow:TextOverflow.ellipsis),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatScreen(chatId:doc.id,title:title))));});
+            return Card(color: Theme.of(context).colorScheme.surfaceContainerLow, clipBehavior: Clip.antiAlias, child: ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6), leading: CircleAvatar(backgroundColor: Theme.of(context).colorScheme.primaryContainer, child: Icon(Icons.person_outline, color: Theme.of(context).colorScheme.onPrimaryContainer)),title: Text(title,style: const TextStyle(fontWeight: FontWeight.w600)),subtitle: Text(last.isEmpty?'Start a conversation':last,maxLines:1,overflow:TextOverflow.ellipsis),trailing: const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatScreen(chatId:doc.id,title:title))));});
       }),
-      floatingActionButton: FloatingActionButton(onPressed:()=>showDialog<void>(context:context,builder:(_)=>const _NewChatDialog()),child:const Icon(Icons.person_add_alt_1)));
+      floatingActionButton: FloatingActionButton.extended(onPressed:()=>showDialog<void>(context:context,builder:(_)=>const _NewChatDialog()),icon:const Icon(Icons.edit_square),label:const Text('New chat')));
   }
 }
 class _NewChatDialog extends StatefulWidget { const _NewChatDialog(); @override State<_NewChatDialog> createState()=>_NewChatDialogState(); }
