@@ -6,10 +6,10 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding
 
 ## Live progress tracker
 - Branch checkpoint: 2026-11-30
-- Current stage: connected UI, media workflow, and release validation
-- CI: Run #146 (ID 46436019309) passed Dart analysis and is building the release APK; latest rule and reply changes are validating in Run #149 (ID 46436316177)
-- Source milestones: branch/checklist isolation; navy/cyan/purple theme; chat timestamps, receipts and reaction summaries; photo/video/voice-note sending and playback; Spark-compatible Firestore reply/reaction/pin/edit/delete actions; Moments camera/gallery, captions, upload progress and immersive viewer; Storage rules formatting and profile/translation preference rule fixes
-- Not yet verified: final latest-commit APK, device behavior, Firebase rule deployment and rule-emulator tests
+- Current stage: username/profile integration, Spark-compatible media backend, WebRTC calling, and release validation
+- CI: Earlier analysis exposed malformed username availability insertion and 10 lint findings; profile service was rewritten cleanly and lint findings fixed. Latest branch build is pending after the consolidated changes.
+- Source milestones: branch/checklist isolation; navy/cyan/purple theme; live username availability during onboarding, username lookup and direct-chat launch; profile editor with R2 photo upload; Moments photo/video upload through authenticated Cloudflare R2 Worker with progress; WebRTC audio/video peer calls with Firestore offer/answer/ICE signaling; optional short-lived Cloudflare TURN credentials; chat voice notes, media, replies, reactions, pin/edit/delete.
+- Not yet verified: latest-commit APK, R2 Worker/bucket deployment and endpoint variable, TURN secrets (paid relay not approved), two-device call tests, Firebase rules deployment/emulator tests, and Android device regression tests.
 
 ## Guardrails / checkpoint
 - [x] Branch isolated from `main`
@@ -22,11 +22,11 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding
 
 ## Phase 0 — Baseline validation
 - [ ] User install/test Build #118: auth/onboarding
-- [ ] Profile and username creation/search
+- [~] Username availability check during setup, atomic reservation, public profile mapping and username-based direct chat search are in source; test on Firebase project pending.
 - [ ] Direct chats/message send and receive
 - [ ] Moments publishing and viewing (photo/video/text)
 - [~] Rules audit found profile editor writes `users.updatedAt` but user-document allowlist omitted it; allowlist corrected in branch (deployment not performed). Owner moment updates disabled until constrained schema is implemented.
-- [ ] Firebase permissions and Storage behavior
+- [~] Profile/Moments media switched to authenticated R2 Worker to avoid Spark Storage restrictions; Worker and R2 bucket still need deployment. Chat attachments/voice notes still use Firebase Storage and therefore remain blocked on Spark.
 - [ ] Record actual defects
 
 ## Phase 1 — Design system
@@ -38,7 +38,7 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding
 ## Phase 2 — Chat UI/functionality
 - [~] Chat bubbles now show local timestamps; message grouping and final visual pass remain
 - [~] Incoming read receipts are written and outgoing bubbles subscribe to receipt state; sent/delivered/read semantics need end-to-end validation
-- [~] Reply/reaction/edit/delete/pin/report action sheet exists in source; callable backend availability and end-to-end verification remain
+- [~] Reply/reaction/edit/delete/pin Firestore-native writes and rules in source; report flow and end-to-end rules verification remain
 - [ ] Keyboard/composer/scroll behavior
 - [~] Per-chat wallpaper choices and navy/cyan/purple app-wide theme are in source; persistence/accessibility review remains
 - [ ] Search, pagination, pin/archive/mute/unread audit
