@@ -94,7 +94,6 @@ class MomentsScreen extends StatelessWidget {
           throw StateError('The selected media is empty or exceeds the 30 MB limit.');
         }
         if (!context.mounted) return;
-        final extension = isPhoto ? 'jpg' : 'mp4';
         final contentType = isPhoto ? 'image/jpeg' : 'video/mp4';
         final progress = ValueNotifier<double>(0);
         uploadDialogOpen = true;
