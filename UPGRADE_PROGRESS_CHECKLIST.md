@@ -7,8 +7,8 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding
 ## Live progress tracker
 - Branch checkpoint: 2026-11-30
 - Current stage: connected UI, media workflow, and release validation
-- CI: Run #130 (ID 46433363419) completed successfully for commit bae9f71; newer integrated changes are validating in Run #135 (ID 46434710913)
-- Source milestones: branch/checklist isolation; navy/cyan/purple app theme; chat list and navigation; chat timestamps and live receipt indicators; Moments viewer, camera/gallery capture, captions, upload progress; Firebase profile timestamp rule correction and restricted Moment updates
+- CI: Run #130 (ID 46433363419) completed successfully for commit bae9f71; Moments and chat media updates are queued for fresh branch validation
+- Source milestones: branch/checklist isolation; navy/cyan/purple app theme; chat list/navigation; chat timestamps and receipt indicators; photo/video chat upload and playback; Moments viewer, camera/gallery capture, captions and upload progress; Firebase profile timestamp rule correction and restricted Moment updates
 - Not yet verified on latest commit: APK completion, runtime/device behavior, Firebase deployment and full rules test suite
 
 ## Guardrails / checkpoint
@@ -47,7 +47,7 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding
 ## Phase 3 — Moments
 - [ ] Immersive story viewer/progress/swipe
 - [~] Text/photo/video routes and immersive viewer with zoom, video playback, scrubbing and speed control implemented in source (Run #130 analyzer passed; APK/device verification pending)
-- [ ] Real photo and video playback
+- [~] Photo rendering and in-app video playback added to chat media bubbles; device verification pending
 - [~] Text/photo/video composer supports camera/gallery capture and captions; preview still pending
 - [~] Visible upload progress added; cancellation/retry and upload recovery remain
 - [ ] Reactions/replies
