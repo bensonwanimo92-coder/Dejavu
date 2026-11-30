@@ -142,30 +142,53 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     return Scaffold(
       appBar: AppBar(title: Text(widget.title), actions: [IconButton(tooltip: 'Chat wallpaper', icon: const Icon(Icons.wallpaper_outlined), onPressed: _chooseWallpaper)]),
       body: Container(color: _wallpapers[_wallpaperIndex], child: Column(children: [
-        Expanded(child: StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-          stream: stream,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) return const Center(child: Text('Unable to load messages.'));
-            if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-            final docs = snapshot.data!.docs;
-            _markVisibleMessagesRead(docs);
-            if (docs.isEmpty) return const Center(child: Text('Start the conversation.'));
-            return ListView.builder(reverse: true, itemCount: docs.length, itemBuilder: (context, i) {
-              final doc = docs[i]; final m = doc.data(); final mine = m['senderId'] == uid;
-              final body = m['text'] is String ? m['text'] as String : '';
-              return GestureDetector(onLongPress: () => _messageMenu(doc.id, m, mine),
-                child: Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Container(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                    padding: const EdgeInsets.all(12), constraints: const BoxConstraints(maxWidth: 300),
-                    decoration: BoxDecoration(color: mine ? const Color(0xff135b75) : const Color(0xff172a3d), borderRadius: BorderRadius.circular(16)),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                      if (m['replyToText'] is String) Text('↪ ${m['replyToText']}', style: const TextStyle(color: Colors.white70, fontSize: 11)),
-                      Text(body, style: const TextStyle(color: Colors.white)),
-                      if (m['pinned'] == true) const Icon(Icons.push_pin, size: 13, color: Colors.white70),
-                      if (mine) const Icon(Icons.check, size: 13, color: Colors.white70),
-                    ])));
-            });
-          }),
+        Expanded(
+          child: StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+            stream: stream,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) return const Center(child: Text('Unable to load messages.'));
+              if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+              final docs = snapshot.data!.docs;
+              _markVisibleMessagesRead(docs);
+              if (docs.isEmpty) return const Center(child: Text('Start the conversation.'));
+              return ListView.builder(
+                reverse: true,
+                itemCount: docs.length,
+                itemBuilder: (context, i) {
+                  final doc = docs[i];
+                  final m = doc.data();
+                  final mine = m['senderId'] == uid;
+                  final body = m['text'] is String ? m['text'] as String : '';
+                  return GestureDetector(
+                    onLongPress: () => _messageMenu(doc.id, m, mine),
+                    child: Align(
+                      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                        padding: const EdgeInsets.all(12),
+                        constraints: const BoxConstraints(maxWidth: 300),
+                        decoration: BoxDecoration(
+                          color: mine ? const Color(0xff135b75) : const Color(0xff172a3d),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            if (m['replyToText'] is String)
+                              Text('↪ ${m['replyToText']}', style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                            Text(body, style: const TextStyle(color: Colors.white)),
+                            if (m['pinned'] == true) const Icon(Icons.push_pin, size: 13, color: Colors.white70),
+                            if (mine) const Icon(Icons.check, size: 13, color: Colors.white70),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
         if (sendError != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(sendError!, style: const TextStyle(color: Colors.orange))),
         if (_replyTo != null) ListTile(dense: true, leading: const Icon(Icons.reply), title: Text('Replying: ${_replyTo!['text']}'), trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _replyTo = null))),
         SafeArea(child: Padding(padding: const EdgeInsets.all(8), child: Row(children: [
