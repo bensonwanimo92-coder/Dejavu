@@ -158,7 +158,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
           label: const Text('Change profile photo'),
         )),
                 FutureBuilder<Map<String, dynamic>?>(
-          future: FirebaseFirestore.instance.collection('users').doc(FirebaseAuth.instance.currentUser?.uid).get().then((s) => s.data()),
+          future: FirebaseFirestore.instance.collection('users').doc(FirebaseAuth.instance.currentUser?.uid ?? '').get().then((s) => s.data()),
           builder: (context, snapshot) {
             final handle = snapshot.data?['username'] as String? ?? '';
             return ListTile(
