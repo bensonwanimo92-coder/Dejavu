@@ -2,7 +2,14 @@
 
 Branch: `upgrade/full-redesign`
 Baseline: Build #118 / notebook checkpoint (2026-11-30)
-Status legend: [x] completed; [~] partial/source-only; [ ] outstanding\n\n## Live progress tracker\n- Branch checkpoint: 2026-11-30\n- Current stage: grouped feature implementation and Firebase rule alignment\n- CI: Run #130 (ID 46433363419) analyzer passed; release APK build in progress at last check\n- Source milestones: branch/checklist isolation, initial palette, chat-list presentation/new-chat entry, Moments immersive viewer controls, home tab transitions, chat/home compile corrections; Firebase profile timestamp rule corrected and owner-only moment updates disabled pending safe schema\n- Not yet verified: release APK completion, runtime/device behavior, Firebase deployment and full rules test suite
+Status legend: [x] completed; [~] partial/source-only; [ ] outstanding
+
+## Live progress tracker
+- Branch checkpoint: 2026-11-30
+- Current stage: connected UI, media workflow, and release validation
+- CI: Run #130 (ID 46433363419) completed successfully for commit bae9f71; newer integrated changes are validating in Run #135 (ID 46434710913)
+- Source milestones: branch/checklist isolation; navy/cyan/purple app theme; chat list and navigation; chat timestamps and live receipt indicators; Moments viewer, camera/gallery capture, captions, upload progress; Firebase profile timestamp rule correction and restricted Moment updates
+- Not yet verified on latest commit: APK completion, runtime/device behavior, Firebase deployment and full rules test suite
 
 ## Guardrails / checkpoint
 - [x] Branch isolated from `main`
@@ -29,19 +36,20 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding\n\n## Liv
 - [ ] Reusable UI components and transition conventions
 
 ## Phase 2 — Chat UI/functionality
-- [ ] Modern message layout, grouping, timestamps
-- [ ] Sent/delivered/read indicators and error/retry
-- [ ] Replies, reactions, contextual action UI
+- [~] Chat bubbles now show local timestamps; message grouping and final visual pass remain
+- [~] Incoming read receipts are written and outgoing bubbles subscribe to receipt state; sent/delivered/read semantics need end-to-end validation
+- [~] Reply/reaction/edit/delete/pin/report action sheet exists in source; callable backend availability and end-to-end verification remain
 - [ ] Keyboard/composer/scroll behavior
-- [ ] Wallpaper/theme options
+- [~] Per-chat wallpaper choices and navy/cyan/purple app-wide theme are in source; persistence/accessibility review remains
 - [ ] Search, pagination, pin/archive/mute/unread audit
 - [ ] Offline outbox/reconciliation audit
 
 ## Phase 3 — Moments
 - [ ] Immersive story viewer/progress/swipe
-- [~] Text/photo/video routes and immersive viewer with zoom, video playback, scrubbing and speed control implemented in source (Run #130 analyzer passed; APK/device verification pending)\n- [ ] Real photo and video playback
-- [ ] Text/photo/video compose, preview and caption
-- [ ] Upload progress, cancellation/retry
+- [~] Text/photo/video routes and immersive viewer with zoom, video playback, scrubbing and speed control implemented in source (Run #130 analyzer passed; APK/device verification pending)
+- [ ] Real photo and video playback
+- [~] Text/photo/video composer supports camera/gallery capture and captions; preview still pending
+- [~] Visible upload progress added; cancellation/retry and upload recovery remain
 - [ ] Reactions/replies
 - [ ] Audience/privacy
 - [ ] 24-hour expiration enforcement
@@ -54,9 +62,9 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding\n\n## Liv
 - [ ] Reduce clutter; accessible gesture alternatives
 
 ## Phase 5 — Profile/identity/privacy
-- [ ] Profile editor/view and avatar
+- [~] Profile setup/editor/avatar upload source exists; runtime and rules verification pending
 - [ ] Username availability/search/change flow
-- [ ] Presence and privacy controls
+- [~] Private privacy preference controls and presence service exist; enforcement across features remains pending
 - [ ] Theme/personalization
 - [ ] QR/contact integration review
 

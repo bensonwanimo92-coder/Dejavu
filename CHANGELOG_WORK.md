@@ -33,3 +33,11 @@
 - Constrained block-list creation to the owner, target UID, server timestamp, and optional note (max 120 chars); disallowed updates and self-blocking.
 - Hardened block-note truncation in client service.
 - Not emulator-verified; rules need Firebase Emulator tests and service-flow validation.
+
+
+## 2026-11-30 — Integrated chat, Moments and visual pass
+- Chat bubbles now render message timestamps and live receipt-state indicators from per-message receipt documents.
+- Moments composition now offers camera/gallery photo and video capture, optional captions, 30 MB guard, and upload progress feedback before publishing the 24-hour record.
+- App theme seed, app bars and input surfaces aligned to De~javu navy/cyan/purple direction.
+- Firebase rules profile-field allowlist corrected for profile-editor timestamp writes; unrestricted Moment updates disabled until safe field-level rules exist.
+- These changes are source-level until the latest CI run and user-device/Firebase verification complete. Calling, voice notes, Moments audience enforcement, translation engine and callable-backed features remain open work.

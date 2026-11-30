@@ -111,3 +111,12 @@ Privacy/presence groundwork: private privacy-settings persistence and best-effor
 - Added callable client service for reply, pin/unpin and reaction interactions.
 - Added backend contract and security/UI integration release gates.
 - This is service/spec groundwork only; callable implementations and chat-screen action sheet are not yet integrated or verified.
+
+
+## Integrated UI/media pass — 2026-11-30 (source-level)
+- [x] Chat bubbles display message timestamps.
+- [x] Outgoing chat bubbles subscribe to recipient receipt documents and display receipt-state iconography.
+- [x] Moments composer supports text, photo/video from gallery, camera capture, captions and upload progress UI.
+- [x] Moments viewer supports zoomable photos and video playback controls.
+- [x] App-wide Material theme aligned to navy, cyan and restrained purple.
+- [ ] Device verification, receipt preference enforcement, Moments audience enforcement, upload cancellation/retry and complete media/chat integration.
