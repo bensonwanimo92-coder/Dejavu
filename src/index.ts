@@ -3,6 +3,8 @@ export interface Env {
   FIREBASE_WEB_API_KEY: string;
   MEDIA_PUBLIC_BASE_URL: string;
   ALLOWED_ORIGIN?: string;
+  CLOUDFLARE_TURN_KEY_ID?: string;
+  CLOUDFLARE_TURN_API_TOKEN?: string;
 }
 const cors = (env: Env) => ({
   'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN || '*',
@@ -26,7 +28,26 @@ function json(data: unknown, status: number, env: Env): Response {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors(env) });
-    if (request.method !== 'POST' || new URL(request.url).pathname !== '/upload') return json({ error: 'Not found' }, 404, env);
+    const path = new URL(request.url).pathname;
+    if (request.method === 'POST' && path === '/turn-credentials') {
+      const uid = await authenticatedUid(request, env);
+      if (!uid) return json({ error: 'Authentication required' }, 401, env);
+      if (!env.CLOUDFLARE_TURN_KEY_ID || !env.CLOUDFLARE_TURN_API_TOKEN) {
+        return json({ error: 'TURN relay is not configured on this Worker' }, 503, env);
+      }
+      const relay = await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/' + env.CLOUDFLARE_TURN_KEY_ID + '/credentials/generate-ice-servers', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + env.CLOUDFLARE_TURN_API_TOKEN, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ttl: 3600 }),
+      });
+      const relayBody = await relay.json() as { iceServers?: unknown };
+      if (!relay.ok) return json({ error: 'TURN credential service rejected the request' }, 502, env);
+      const ice = relayBody.iceServers;
+      if (Array.isArray(ice)) return json({ iceServers: ice }, 200, env);
+      if (ice && typeof ice === 'object' && 'urls' in ice) return json({ iceServers: [ice] }, 200, env);
+      return json({ error: 'TURN provider returned an invalid ICE server list' }, 502, env);
+    }
+    if (request.method !== 'POST' || path !== '/upload') return json({ error: 'Not found' }, 404, env);
     const uid = await authenticatedUid(request, env);
     if (!uid) return json({ error: 'Authentication required' }, 401, env);
     const scope = request.headers.get('X-Media-Scope') || '';
