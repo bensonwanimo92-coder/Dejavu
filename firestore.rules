@@ -151,6 +151,16 @@ service cloud.firestore {
       allow read: if signedIn() && request.auth.uid in resource.data.members;
       allow write: if false;
     }
+    match /reports/{reportId} {
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['reporterUid','targetUid','reason','details','conversationId','messageId','createdAt','status'])
+        && request.resource.data.reporterUid == request.auth.uid && request.resource.data.targetUid is string && request.resource.data.targetUid != request.auth.uid
+        && request.resource.data.reason in ['spam','harassment','impersonation','scam','other'] && request.resource.data.details is string && request.resource.data.details.size() <= 1000
+        && request.resource.data.createdAt == request.time && request.resource.data.status == 'submitted'
+        && (request.resource.data.conversationId == null || (member(request.resource.data.conversationId)
+          && request.resource.data.targetUid in get(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)).data.members
+          && (request.resource.data.messageId == null || get(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)/messages/$(request.resource.data.messageId)).data.senderId == request.resource.data.targetUid)));
+      allow read: if false; allow update, delete: if false;
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }
