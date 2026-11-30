@@ -5,7 +5,7 @@ import 'screens/auth_gate.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    await Firebase.initializeApp();
+    await Firebase.initializeApp(\n      options: const FirebaseOptions(\n        apiKey: 'AIzaSyCT4YPv8fPrel57orbqKflo_WUG_apaEwc',\n        appId: '1:943074147045:android:99f2a4d65febb114cab20c',\n        messagingSenderId: '943074147045',\n        projectId: 'dejavu-94bc5',\n        storageBucket: 'dejavu-94bc5.firebasestorage.app',\n      ),\n    );
     runApp(const DeJavuApp());
   } catch (error, stackTrace) {
     debugPrint('De~javu Firebase startup failed: $error');
