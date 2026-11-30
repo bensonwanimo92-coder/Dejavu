@@ -1,6 +1,6 @@
 export interface Env {
   MEDIA_BUCKET: R2Bucket;
-  FIREBASE_WEB_API_KEY: string;
+  FIREBASE_WEB_KEY: string;
   MEDIA_PUBLIC_BASE_URL: string;
   ALLOWED_ORIGIN?: string;
   METERED_APP_NAME?: string;
@@ -14,8 +14,8 @@ const cors = (env: Env) => ({
 });
 async function authenticatedUid(request: Request, env: Env): Promise<string | null> {
   const token = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
-  if (!token || !env.FIREBASE_WEB_API_KEY) return null;
-  const response = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + env.FIREBASE_WEB_API_KEY, {
+  if (!token || !env.FIREBASE_WEB_KEY) return null;
+  const response = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + env.FIREBASE_WEB_KEY, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: token }),
   });
   if (!response.ok) return null;
