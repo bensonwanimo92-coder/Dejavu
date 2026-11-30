@@ -99,15 +99,26 @@ jobs:
           wrapper.write_text(wrapper_text)
           print('Verified Gradle wrapper 8.10.2 (compatible with AGP 8.6.1).')
 
-          for activity in Path('android/app/src/main').rglob('MainActivity.kt'):
-              body = activity.read_text().replace('package com.dejavu.dejavu', 'package com.dejavu.chat')
-              activity.write_text(body)
-              target = Path('android/app/src/main/kotlin/com/dejavu/chat/MainActivity.kt')
-              if activity != target:
-                  target.parent.mkdir(parents=True, exist_ok=True)
-                  target.write_text(body)
-                  activity.unlink()
-          print('Firebase Android package and Google Services plugin configured.')
+          activity_files = list(Path('android/app/src/main').rglob('MainActivity.kt'))
+          if len(activity_files) != 1:
+              raise SystemExit('Expected exactly one generated MainActivity.kt, found ' + str(len(activity_files)))
+          activity = activity_files[0]
+          body = activity.read_text()
+          body = re.sub(r'^package\\s+[^\\n]+', 'package com.dejavu.chat', body, count=1, flags=re.MULTILINE)
+          if not body.startswith('package com.dejavu.chat'):
+              raise SystemExit('MainActivity package declaration normalization failed')
+          target = Path('android/app/src/main/kotlin/com/dejavu/chat/MainActivity.kt')
+          target.parent.mkdir(parents=True, exist_ok=True)
+          target.write_text(body)
+          if activity != target:
+              activity.unlink()
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          if not manifest.exists() or 'MainActivity' not in manifest.read_text():
+              raise SystemExit('Android manifest does not declare MainActivity')
+          # Ensure the declared activity resolves to the namespace and class packaged in this APK.
+          if not target.exists() or 'package com.dejavu.chat' not in target.read_text():
+              raise SystemExit('Normalized MainActivity file is missing or has the wrong package')
+          print('Verified MainActivity package, file path, manifest and Google Services configuration.')
           PY
           python3 - <<'PY'
           from pathlib import Path
