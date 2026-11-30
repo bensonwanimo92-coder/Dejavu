@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
+import '../services/media_storage_service.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -63,22 +63,15 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       }
 
       // A fresh object path prevents stale references when replacing a photo.
-      final objectRef = FirebaseStorage.instance.ref()
-          .child('profiles').child(user.uid)
-          .child('avatar_${DateTime.now().microsecondsSinceEpoch}.jpg');
-      final taskSnapshot = await objectRef.putFile(
-        file, SettableMetadata(contentType: 'image/jpeg'),
+      final downloadUrl = await MediaStorageService().upload(
+        file: file, contentType: 'image/jpeg', scope: 'profiles',
       );
-      final downloadUrl = await taskSnapshot.ref.getDownloadURL();
       if (!mounted) return;
       setState(() => photo = downloadUrl);
     } on FirebaseException catch (error) {
       if (mounted) {
-        final detail = error.code == 'object-not-found'
-            ? 'Firebase could not find the uploaded image. Confirm that Cloud Storage is created and enabled for this Firebase project.'
-            : '(${error.code}) ${error.message ?? 'Please try again.'}';
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Photo upload failed: $detail')),
+          SnackBar(content: Text('Photo upload failed: ${error.message ?? 'Please try again.'}')),
         );
       }
     } catch (error) {
