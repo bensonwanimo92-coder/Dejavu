@@ -2,7 +2,7 @@
 
 Branch: `upgrade/full-redesign`
 Baseline: Build #118 / notebook checkpoint (2026-11-30)
-Status legend: [x] completed; [~] partial/source-only; [ ] outstanding\n\n## Live progress tracker\n- Branch checkpoint: 2026-11-30\n- Current stage: UI groundwork, chat/home syntax corrections, CI validation\n- CI: Run #127 (ID 46433023774) triggered after chat-list and home-navigation corrections; result pending\n- Source milestones: branch/checklist isolation, initial palette, chat-list presentation/new-chat entry, Moments basic viewing source, home tab transitions; latest chat-list/home fixes committed\n- Not yet verified: successful APK build, runtime/device behavior, Firebase permissions/security
+Status legend: [x] completed; [~] partial/source-only; [ ] outstanding\n\n## Live progress tracker\n- Branch checkpoint: 2026-11-30\n- Current stage: grouped feature implementation and Firebase rule alignment\n- CI: Run #130 (ID 46433363419) analyzer passed; release APK build in progress at last check\n- Source milestones: branch/checklist isolation, initial palette, chat-list presentation/new-chat entry, Moments immersive viewer controls, home tab transitions, chat/home compile corrections; Firebase profile timestamp rule corrected and owner-only moment updates disabled pending safe schema\n- Not yet verified: release APK completion, runtime/device behavior, Firebase deployment and full rules test suite
 
 ## Guardrails / checkpoint
 - [x] Branch isolated from `main`
@@ -18,6 +18,7 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding\n\n## Liv
 - [ ] Profile and username creation/search
 - [ ] Direct chats/message send and receive
 - [ ] Moments publishing and viewing (photo/video/text)
+- [~] Rules audit found profile editor writes `users.updatedAt` but user-document allowlist omitted it; allowlist corrected in branch (deployment not performed). Owner moment updates disabled until constrained schema is implemented.
 - [ ] Firebase permissions and Storage behavior
 - [ ] Record actual defects
 
@@ -38,7 +39,7 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding\n\n## Liv
 
 ## Phase 3 — Moments
 - [ ] Immersive story viewer/progress/swipe
-- [~] Text/photo/video view routes and video play/pause implemented in source (compile/device verification pending)\n- [ ] Real photo and video playback
+- [~] Text/photo/video routes and immersive viewer with zoom, video playback, scrubbing and speed control implemented in source (Run #130 analyzer passed; APK/device verification pending)\n- [ ] Real photo and video playback
 - [ ] Text/photo/video compose, preview and caption
 - [ ] Upload progress, cancellation/retry
 - [ ] Reactions/replies
