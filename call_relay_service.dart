@@ -14,8 +14,8 @@ class CallRelayService {
     if (_endpoint.isEmpty || _auth.currentUser == null) return fallback;
     try {
       final token = await _auth.currentUser!.getIdToken();
-      final response = await http.post(Uri.parse(_endpoint + '/turn-credentials'),
-        headers: {'Authorization': 'Bearer ' + (token ?? ''), 'Content-Type': 'application/json'}, body: '{}');
+      final response = await http.post(Uri.parse('$_endpoint/turn-credentials'),
+        headers: {'Authorization': 'Bearer ${token ?? ''}', 'Content-Type': 'application/json'}, body: '{}');
       if (response.statusCode != 200) return fallback;
       final body = jsonDecode(response.body) as Map<String, dynamic>;
       final value = body['iceServers'];
