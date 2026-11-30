@@ -1,17 +1,182 @@
 import 'dart:io';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 
-class ProfileEditorScreen extends StatefulWidget { const ProfileEditorScreen({super.key}); @override State<ProfileEditorScreen> createState()=>_ProfileEditorScreenState(); }
-class _ProfileEditorScreenState extends State<ProfileEditorScreen>{
- final name=TextEditingController(), bio=TextEditingController(); String? photo; bool busy=false;
- @override void initState(){super.initState();load();}
- Future<void> load()async{final u=FirebaseAuth.instance.currentUser;if(u==null)return;final d=(await FirebaseFirestore.instance.collection('users').doc(u.uid).get()).data()??{};name.text=d['displayName']??'';bio.text=d['bio']??'';photo=d['photoUrl'];if(mounted)setState((){});}
- Future<void> pick()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85,maxWidth:1200);if(x==null)return;setState(()=>busy=true);try{final uid=FirebaseAuth.instance.currentUser!.uid;final ref=FirebaseStorage.instance.ref('profiles/$uid/avatar.jpg');await ref.putFile(File(x.path),SettableMetadata(contentType:'image/jpeg'));photo=await ref.getDownloadURL();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Photo upload failed: $e')));}finally{if(mounted)setState(()=>busy=false);}}
- Future<void> save()async{if(name.text.trim().isEmpty||name.text.trim().length>60||bio.text.length>160)return;setState(()=>busy=true);try{final uid=FirebaseAuth.instance.currentUser!.uid;final payload={'uid':uid,'username':(await FirebaseFirestore.instance.collection('users').doc(uid).get()).data()?['username']??'','displayName':name.text.trim(),'bio':bio.text.trim(),'photoUrl':photo,'updatedAt':FieldValue.serverTimestamp()};await FirebaseFirestore.instance.collection('users').doc(uid).set({'displayName':name.text.trim(),'bio':bio.text.trim(),'photoUrl':photo},SetOptions(merge:true));await FirebaseFirestore.instance.collection('publicProfiles').doc(uid).set(payload,SetOptions(merge:true));if(mounted)Navigator.pop(context);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Save failed: $e')));}finally{if(mounted)setState(()=>busy=false);}}
- @override void dispose(){name.dispose();bio.dispose();super.dispose();}
- @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('Edit profile')),body:ListView(padding:const EdgeInsets.all(20),children:[Center(child:GestureDetector(onTap:busy?null:pick,child:CircleAvatar(radius:56,backgroundImage:photo!=null?NetworkImage(photo!):null,child:photo==null?const Icon(Icons.person,size:52):null))),const SizedBox(height:10),Center(child:TextButton.icon(onPressed:busy?null:pick,icon:const Icon(Icons.photo_camera),label:const Text('Change profile photo'))),TextField(controller:name,maxLength:60,decoration:const InputDecoration(labelText:'Display name')),TextField(controller:bio,maxLength:160,decoration:const InputDecoration(labelText:'Bio')),const SizedBox(height:20),FilledButton(onPressed:busy?null:save,child:Text(busy?'Please wait…':'Save profile'))]));
+class ProfileEditorScreen extends StatefulWidget {
+  const ProfileEditorScreen({super.key});
+
+  @override
+  State<ProfileEditorScreen> createState() => _ProfileEditorScreenState();
+}
+
+class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
+  final name = TextEditingController();
+  final bio = TextEditingController();
+  String? photo;
+  bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('users').doc(user.uid).get();
+      final data = snapshot.data() ?? <String, dynamic>{};
+      name.text = data['displayName'] as String? ?? '';
+      bio.text = data['bio'] as String? ?? '';
+      photo = data['photoUrl'] as String?;
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not load profile: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> pick() async {
+    if (busy) return;
+    final image = await ImagePicker().pickImage(
+      source: ImageSource.gallery, imageQuality: 85, maxWidth: 1200,
+    );
+    if (image == null || !mounted) return;
+
+    setState(() => busy = true);
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) throw StateError('Sign in before uploading a photo.');
+      final file = File(image.path);
+      if (!await file.exists() || await file.length() == 0) {
+        throw StateError('The selected image is empty or unavailable.');
+      }
+
+      // A fresh object path prevents stale references when replacing a photo.
+      final objectRef = FirebaseStorage.instance.ref()
+          .child('profiles').child(user.uid)
+          .child('avatar_${DateTime.now().microsecondsSinceEpoch}.jpg');
+      final taskSnapshot = await objectRef.putFile(
+        file, SettableMetadata(contentType: 'image/jpeg'),
+      );
+      final downloadUrl = await taskSnapshot.ref.getDownloadURL();
+      if (!mounted) return;
+      setState(() => photo = downloadUrl);
+    } on FirebaseException catch (error) {
+      if (mounted) {
+        final detail = error.code == 'object-not-found'
+            ? 'Firebase could not find the uploaded image. Confirm that Cloud Storage is created and enabled for this Firebase project.'
+            : '(${error.code}) ${error.message ?? 'Please try again.'}';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Photo upload failed: $detail')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Photo upload failed: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> save() async {
+    final displayName = name.text.trim();
+    final bioText = bio.text.trim();
+    if (displayName.isEmpty || displayName.length > 60 || bioText.length > 160) return;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please sign in again to save your profile.')),
+      );
+      return;
+    }
+
+    setState(() => busy = true);
+    try {
+      final userRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
+      final existing = (await userRef.get()).data() ?? <String, dynamic>{};
+      final profile = <String, dynamic>{
+        'uid': user.uid,
+        'username': existing['username'] ?? '',
+        'displayName': displayName,
+        'bio': bioText,
+        'updatedAt': FieldValue.serverTimestamp(),
+        if (photo != null) 'photoUrl': photo,
+      };
+      await userRef.set({
+        'displayName': displayName,
+        'bio': bioText,
+        'updatedAt': FieldValue.serverTimestamp(),
+        if (photo != null) 'photoUrl': photo,
+      }, SetOptions(merge: true));
+      await FirebaseFirestore.instance.collection('publicProfiles')
+          .doc(user.uid).set(profile, SetOptions(merge: true));
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Save failed: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    name.dispose();
+    bio.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Edit profile')),
+    body: ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Center(child: GestureDetector(
+          onTap: busy ? null : pick,
+          child: CircleAvatar(
+            radius: 56,
+            backgroundImage: photo == null ? null : NetworkImage(photo!),
+            child: photo == null ? const Icon(Icons.person, size: 52) : null,
+          ),
+        )),
+        const SizedBox(height: 10),
+        Center(child: TextButton.icon(
+          onPressed: busy ? null : pick,
+          icon: const Icon(Icons.photo_camera),
+          label: const Text('Change profile photo'),
+        )),
+        TextField(
+          controller: name, maxLength: 60,
+          decoration: const InputDecoration(labelText: 'Display name'),
+        ),
+        TextField(
+          controller: bio, maxLength: 160,
+          decoration: const InputDecoration(labelText: 'Bio'),
+        ),
+        const SizedBox(height: 20),
+        FilledButton(
+          onPressed: busy ? null : save,
+          child: Text(busy ? 'Please wait…' : 'Save profile'),
+        ),
+      ],
+    ),
+  );
 }
