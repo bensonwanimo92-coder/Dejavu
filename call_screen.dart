@@ -66,9 +66,11 @@ class _DeJavuCallScreenState extends State<DeJavuCallScreen> {
         if (event.streams.isNotEmpty && mounted) setState(() => _remote.srcObject = event.streams.first);
       };
       _peer!.onConnectionState = (state) {
-        if (mounted) setState(() => _status = state == RTCPeerConnectionState.RTCPeerConnectionStateConnected
-          ? 'Connected' : state == RTCPeerConnectionState.RTCPeerConnectionStateFailed
-            ? 'Connection failed — network may require a TURN relay' : 'Connecting…');
+        if (mounted) {
+          setState(() => _status = state == RTCPeerConnectionState.RTCPeerConnectionStateConnected
+            ? 'Connected' : state == RTCPeerConnectionState.RTCPeerConnectionStateFailed
+              ? 'Connection failed — network may require a TURN relay' : 'Connecting…');
+        }
       };
       _localStream = await navigator.mediaDevices.getUserMedia({
         'audio': true,
