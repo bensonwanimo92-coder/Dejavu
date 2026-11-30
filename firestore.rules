@@ -36,7 +36,7 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if me(uid);
       allow create, update: if me(uid) && request.resource.data.keys().hasOnly([
-        'username','displayName','photoUrl','bio','createdAt','usernameUpdatedAt','settings'
+        'username','displayName','photoUrl','bio','createdAt','updatedAt','usernameUpdatedAt','settings'
       ]);
       allow delete: if me(uid);
       match /chats/{chatId} { allow read, write: if me(uid); }
@@ -144,7 +144,7 @@ service cloud.firestore {
         && request.resource.data.expiresAt > request.time
         && request.resource.data.expiresAt <= request.time + duration.value(24, 'h')
         && (request.resource.data.kind == 'text' ? request.resource.data.text is string && request.resource.data.text.size() <= 600 : request.resource.data.mediaUrl is string);
-      allow update: if signedIn() && resource.data.uid == request.auth.uid;
+      allow update: if false; // Moment edits/views require a narrowly scoped schema before client writes are enabled.
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
     match /groups/{groupId} {
