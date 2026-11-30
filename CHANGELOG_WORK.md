@@ -54,3 +54,11 @@
 - Added per-user reaction documents and aggregate reaction display.
 - Corrected Storage rules line endings; constrained owner translation preference data in Firestore rules.
 - Remaining blockers are explicit: call transport/TURN, translation engine provider, Moments audience enforcement, callable-backed group/contact workflows and rule-emulator/device verification.
+
+
+## 2026-11-30 — Username, media backend and calls
+- Added live username availability to onboarding and exposed the username on profile editor; direct chat username lookup already uses the reserved mapping.
+- Added authenticated Cloudflare R2 Worker and Flutter uploader for profile photos and photo/video Moments, removing their dependency on Firebase Storage's Spark-inaccessible buckets.
+- Added WebRTC audio/video peer connection screens, Firestore call signaling and participant-scoped call rules. Optional TURN credentials are generated server-side by the Worker and remain disabled until paid relay credentials are approved.
+- CI found a malformed username-service insertion and lint issues; rewrote ProfileService and corrected analyzer findings. Latest branch build still pending.
+- Explicit remaining boundary: chat attachments and voice notes still use Firebase Storage; R2 deployment, TURN approval/configuration, Firebase rules deployment and two-device validation remain outstanding.
