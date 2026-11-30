@@ -10,7 +10,7 @@ Status legend: [x] verified in this branch; [~] source groundwork/audit only; [ 
 - [x] Baseline and existing feature inventory reviewed
 - [ ] Preserve existing features and verify regressions
 - [ ] Commit each coherent phase
-- [ ] Run analyzer and release APK CI
+- [~] CI exposed and fixed a chat-list syntax error; rerun analyzer and release APK CI pending
 - [ ] Device testing (requires user; no emulator/device test without permission)
 
 ## Phase 0 — Baseline validation
