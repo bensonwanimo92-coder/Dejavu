@@ -93,6 +93,7 @@ class MomentsScreen extends StatelessWidget {
         if (bytes <= 0 || bytes > 30 * 1024 * 1024) {
           throw StateError('The selected media is empty or exceeds the 30 MB limit.');
         }
+        if (!context.mounted) return;
         final extension = isPhoto ? 'jpg' : 'mp4';
         final contentType = isPhoto ? 'image/jpeg' : 'video/mp4';
         final ref = FirebaseStorage.instance.ref('moments/$uid/${DateTime.now().microsecondsSinceEpoch}.$extension');
