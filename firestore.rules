@@ -118,7 +118,8 @@ service cloud.firestore {
         allow read: if member(chatId);
         allow create: if member(chatId) && (validTextMessage() || validMediaMessage())
           && (!('replyToId' in request.resource.data) || (exists(/databases/$(database)/documents/conversations/$(chatId)/messages/$(request.resource.data.replyToId))
-            && get(/databases/$(database)/documents/conversations/$(chatId)/messages/$(request.resource.data.replyToId)).data.text == request.resource.data.replyToText))
+            && (get(/databases/$(database)/documents/conversations/$(chatId)/messages/$(request.resource.data.replyToId)).data.text == request.resource.data.replyToText
+              || (get(/databases/$(database)/documents/conversations/$(chatId)/messages/$(request.resource.data.replyToId)).data.kind == 'media' && request.resource.data.replyToText == '[Media]'))))
           && (get(/databases/$(database)/documents/conversations/$(chatId)).data.type == 'group'
             || (!blocked(request.auth.uid, get(/databases/$(database)/documents/conversations/$(chatId)).data.members[0])
               && !blocked(request.auth.uid, get(/databases/$(database)/documents/conversations/$(chatId)).data.members[1])));

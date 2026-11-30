@@ -331,6 +331,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                 ],
                               ],
                             ),
+                            _ReactionSummary(conversationId: widget.chatId, messageId: doc.id),
                           ],
                         ),
                       ),
@@ -509,6 +510,40 @@ class _ChatMediaBubbleState extends State<_ChatMediaBubble> {
             child: Text(widget.caption, style: const TextStyle(color: Colors.white)),
           ),
       ],
+    );
+  }
+}
+
+class _ReactionSummary extends StatelessWidget {
+  const _ReactionSummary({required this.conversationId, required this.messageId});
+  final String conversationId, messageId;
+
+  @override
+  Widget build(BuildContext context) {
+    final stream = FirebaseFirestore.instance
+        .collection('conversations').doc(conversationId)
+        .collection('messages').doc(messageId).collection('reactions').snapshots();
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: stream,
+      builder: (context, snapshot) {
+        final counts = <String, int>{};
+        for (final doc in snapshot.data?.docs ?? const []) {
+          final emoji = doc.data()['emoji'];
+          if (emoji is String) counts[emoji] = (counts[emoji] ?? 0) + 1;
+        }
+        if (counts.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Wrap(
+            spacing: 4,
+            children: counts.entries.map((entry) => Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(12)),
+              child: Text('${entry.key} ${entry.value}', style: const TextStyle(color: Colors.white, fontSize: 11)),
+            )).toList(),
+          ),
+        );
+      },
     );
   }
 }
