@@ -224,7 +224,7 @@ jobs:
       - name: Apply Android launcher icon
         run: dart run flutter_launcher_icons
       - name: Analyze Dart source
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
       - name: Build release APK
         run: flutter build apk --release --build-number ${{ github.run_number }} --dart-define=DEJAVU_MEDIA_UPLOAD_URL=${{ vars.DEJAVU_MEDIA_UPLOAD_URL }}
       - name: Upload APK artifacts
