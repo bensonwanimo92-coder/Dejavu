@@ -40,7 +40,7 @@ jobs:
               for i, line in enumerate(lines):
                   if line.strip() == 'plugins {':
                       lines.insert(i + 1, plugin_line)
-                      return '\\n'.join(lines) + '\\n'
+                      return '\n'.join(lines) + '\n'
               raise SystemExit('No plugins block found in ' + filename)
           if 'com.google.gms.google-services' not in app_text:
               line = ('    id("com.google.gms.google-services") version "4.4.2"'
