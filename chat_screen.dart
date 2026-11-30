@@ -183,9 +183,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         ),
       );
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Video unavailable: $error')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Video unavailable: $error')),
+        );
+      }
     } finally {
       await controller.dispose();
     }
@@ -437,9 +439,11 @@ class _ChatMediaBubbleState extends State<_ChatMediaBubble> {
         await _audio.resume();
       }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Voice note unavailable: $error')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Voice note unavailable: $error')),
+        );
+      }
     }
   }
 
