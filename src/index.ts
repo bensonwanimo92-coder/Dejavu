@@ -38,9 +38,11 @@ export default {
     const maxBytes = scope === 'profiles' ? 5 * 1024 * 1024 : 30 * 1024 * 1024;
     if (!Number.isFinite(declaredSize) || declaredSize < 1 || declaredSize > maxBytes) return json({ error: 'Media size limit exceeded' }, 413, env);
     if (!request.body) return json({ error: 'Empty upload' }, 400, env);
+    const bytes = await request.arrayBuffer();
+    if (bytes.byteLength !== declaredSize || bytes.byteLength > maxBytes) return json({ error: 'Upload size does not match declared size or exceeds limit' }, 413, env);
     const ext = contentType === 'image/jpeg' ? 'jpg' : contentType.split('/')[1];
     const key = scope + '/' + uid + '/' + crypto.randomUUID() + '.' + ext;
-    await env.MEDIA_BUCKET.put(key, request.body, { httpMetadata: { contentType }, customMetadata: { ownerUid: uid, scope } });
+    await env.MEDIA_BUCKET.put(key, bytes, { httpMetadata: { contentType }, customMetadata: { ownerUid: uid, scope } });
     const base = env.MEDIA_PUBLIC_BASE_URL.replace(/\\/$/, '');
     return json({ key, url: base + '/' + key, bytes: declaredSize }, 201, env);
   },
