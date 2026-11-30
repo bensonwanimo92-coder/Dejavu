@@ -197,6 +197,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             onChanged: (_) { if (sendError != null) setState(() => sendError = null); })),
           IconButton(onPressed: sending ? null : send, icon: const Icon(Icons.send, color: Color(0xff13c6d8))),
         ]))),
-      ]));
+      ])));
   }
 }
