@@ -126,10 +126,21 @@ jobs:
           )
           if manifest_matches != 1:
               raise SystemExit('Could not normalize manifest MainActivity name')
-          manifest_text = manifest_text.replace('<application', '    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <application', 1)
+          permissions = [
+              'android.permission.RECORD_AUDIO',
+              'android.permission.CAMERA',
+              'android.permission.INTERNET',
+              'android.permission.ACCESS_NETWORK_STATE',
+              'android.permission.CHANGE_NETWORK_STATE',
+              'android.permission.MODIFY_AUDIO_SETTINGS',
+          ]
+          for permission in permissions:
+              if permission not in manifest_text:
+                  manifest_text = manifest_text.replace('<application', f'    <uses-permission android:name="{permission}" />\\n    <application', 1)
           manifest.write_text(manifest_text)
-          if 'android.permission.RECORD_AUDIO' not in manifest_text:
-              raise SystemExit('Microphone permission was not added to the Android manifest')
+          for permission in permissions:
+              if permission not in manifest_text:
+                  raise SystemExit('Missing Android permission: ' + permission)
           if 'com.dejavu.chat.MainActivity' not in manifest_text:
               raise SystemExit('Manifest activity class normalization verification failed')
           # Ensure the declared activity resolves to the namespace and class packaged in this APK.
