@@ -3,6 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main, upgrade/full-redesign]
+concurrency:
+  group: dejavu-android-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
