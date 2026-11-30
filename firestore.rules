@@ -63,6 +63,18 @@ service cloud.firestore {
       match /private/{privateDoc} { allow read, write: if me(uid) && privateDoc in ['settings','presence']; }
     }
 
+    match /publicProfiles/{uid} {
+      allow read: if signedIn();
+      allow create, update: if me(uid) && request.resource.data.keys().hasOnly(['uid','username','displayName','photoUrl','bio','updatedAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.username is string
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 60
+        && (!('bio' in request.resource.data) || (request.resource.data.bio is string && request.resource.data.bio.size() <= 160))
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if me(uid);
+    }
+
     match /usernames/{username} {
       allow read: if signedIn();
       allow create: if signedIn()
