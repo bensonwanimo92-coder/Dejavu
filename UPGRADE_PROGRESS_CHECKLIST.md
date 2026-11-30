@@ -1,0 +1,80 @@
+# Full Upgrade Branch Checklist
+
+Branch: `upgrade/full-redesign`
+Baseline: Build #118 / notebook checkpoint (2026-11-30)
+Status legend: [x] verified in this branch; [~] source groundwork/audit only; [ ] outstanding
+
+## Guardrails / checkpoint
+- [x] Branch isolated from `main`
+- [x] Baseline and existing feature inventory reviewed
+- [ ] Preserve existing features and verify regressions
+- [ ] Commit each coherent phase
+- [ ] Run analyzer and release APK CI
+- [ ] Device testing (requires user; no emulator/device test without permission)
+
+## Phase 0 — Baseline validation
+- [ ] User install/test Build #118: auth/onboarding
+- [ ] Profile and username creation/search
+- [ ] Direct chats/message send and receive
+- [ ] Moments publishing and viewing (photo/video/text)
+- [ ] Firebase permissions and Storage behavior
+- [ ] Record actual defects
+
+## Phase 1 — Design system
+- [ ] De~javu navy/blue + cyan and restrained purple tokens
+- [ ] Typography, spacing, surfaces, icon consistency
+- [ ] Accessibility/contrast/touch targets/reduced motion
+- [ ] Reusable UI components and transition conventions
+
+## Phase 2 — Chat UI/functionality
+- [ ] Modern message layout, grouping, timestamps
+- [ ] Sent/delivered/read indicators and error/retry
+- [ ] Replies, reactions, contextual action UI
+- [ ] Keyboard/composer/scroll behavior
+- [ ] Wallpaper/theme options
+- [ ] Search, pagination, pin/archive/mute/unread audit
+- [ ] Offline outbox/reconciliation audit
+
+## Phase 3 — Moments
+- [ ] Immersive story viewer/progress/swipe
+- [ ] Real photo and video playback
+- [ ] Text/photo/video compose, preview and caption
+- [ ] Upload progress, cancellation/retry
+- [ ] Reactions/replies
+- [ ] Audience/privacy
+- [ ] 24-hour expiration enforcement
+- [ ] Compression/low-data controls
+
+## Phase 4 — Home/navigation
+- [ ] Refine navigation and active states
+- [ ] Improve shortcuts and discovery
+- [ ] Reduce clutter; accessible gesture alternatives
+
+## Phase 5 — Profile/identity/privacy
+- [ ] Profile editor/view and avatar
+- [ ] Username availability/search/change flow
+- [ ] Presence and privacy controls
+- [ ] Theme/personalization
+- [ ] QR/contact integration review
+
+## Phase 6 — Communication/calls
+- [ ] Voice note recording, upload, playback
+- [ ] Calls UI/history
+- [ ] Actual audio/video calling infrastructure and deployment feasibility
+- [ ] Explicitly mark server/infrastructure/device blockers
+
+## Phase 7 — Micro-interactions
+- [ ] Loading, empty, error and success states
+- [ ] Button/gesture feedback and transitions
+- [ ] Motion/battery/resource tuning
+
+## Phase 8 — Release gates
+- [ ] Automated tests feasible for affected features
+- [ ] Firestore/Storage security review and tests
+- [ ] Accessibility/low-resource review
+- [ ] Privacy/security architecture gaps documented
+- [ ] Analyzer passes
+- [ ] Release APK build succeeds
+- [ ] Artifact verified and linked
+- [ ] User-device regression testing after delivery
+- [ ] Changelog/checkpoint and integration PR ready
