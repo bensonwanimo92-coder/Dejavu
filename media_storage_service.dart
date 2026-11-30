@@ -21,7 +21,8 @@ class MediaStorageService {
     if (bytes <= 0 || bytes > maxBytes) throw ArgumentError('File exceeds the ' + (maxBytes ~/ (1024 * 1024)).toString() + ' MB limit.');
     final token = await user.getIdToken();
     final request = http.StreamedRequest('POST', Uri.parse(_endpoint + '/upload'));
-    request.headers.addAll({'Authorization': 'Bearer ' + (token ?? ''), 'Content-Type': 'application/octet-stream', 'Content-Length': bytes.toString(), 'X-Content-Type': contentType, 'X-Media-Scope': scope});
+    request.contentLength = bytes;
+    request.headers.addAll({'Authorization': 'Bearer ' + (token ?? ''), 'Content-Type': 'application/octet-stream', 'X-Content-Type': contentType, 'X-Media-Scope': scope});
     var sent = 0;
     await for (final chunk in file.openRead()) { request.sink.add(chunk); sent += chunk.length; onProgress?.call(sent / bytes); }
     await request.sink.close();
