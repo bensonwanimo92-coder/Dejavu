@@ -20,7 +20,6 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.27.4'
           channel: stable
       - name: Generate Android scaffold and restore source
         shell: bash
@@ -35,47 +34,19 @@ jobs:
           if settings is None or app is None:
               raise SystemExit('Android Gradle settings/app file missing')
           settings_text = settings.read_text()
-          # Force the actual Kotlin Android plugin declaration to 2.1.0.
-          # Do not assume Flutter's generated starter version is always 1.8.0.
-          kotlin_pattern = re.compile(
-              r'(id\s*\(?\s*["\']org\.jetbrains\.kotlin\.android["\']\s*\)?\s+version\s+)["\'][^"\']+["\']'
-          )
-          settings_text, kotlin_matches = kotlin_pattern.subn(r'\g<1>"2.1.0"', settings_text)
-          if kotlin_matches != 1:
-              raise SystemExit(
-                  'Expected exactly one org.jetbrains.kotlin.android plugin version in '
-                  + str(settings) + ', found ' + str(kotlin_matches)
-              )
-          # Kotlin 2.1 requires a compatible Android Gradle Plugin baseline.
-          agp_pattern = re.compile(
-              r'(id\s*\(?\s*["\']com\.android\.application["\']\s*\)?\s+version\s+)["\'][^"\']+["\']'
-          )
-          settings_text, agp_matches = agp_pattern.subn(r'\g<1>"8.6.1"', settings_text)
-          if agp_matches != 1:
-              raise SystemExit(
-                  'Expected exactly one com.android.application plugin version in '
-                  + str(settings) + ', found ' + str(agp_matches)
-              )
-          if 'org.jetbrains.kotlin.android' not in settings_text or '2.1.0' not in settings_text:
-              raise SystemExit('Kotlin 2.1.0 plugin version verification failed')
-          print('Verified Kotlin Gradle plugin 2.1.0 and Android Gradle Plugin 8.6.1.')
           app_text = app.read_text()
           def insert_in_plugins_block(content, plugin_line, filename):
               lines = content.splitlines()
               for i, line in enumerate(lines):
                   if line.strip() == 'plugins {':
                       lines.insert(i + 1, plugin_line)
-                      return '\n'.join(lines) + '\n'
+                      return '\\n'.join(lines) + '\\n'
               raise SystemExit('No plugins block found in ' + filename)
-          # Apply Google Services plugin with its version directly in the app plugin block.
           if 'com.google.gms.google-services' not in app_text:
               line = ('    id("com.google.gms.google-services") version "4.4.2"'
                       if app.suffix == '.kts' else
                       '    id "com.google.gms.google-services" version "4.4.2"')
               app_text = insert_in_plugins_block(app_text, line, str(app))
-          # Normalize the generated Android identity to the Firebase-registered package.
-          app_text = app_text.replace('com.dejavu.dejavu', 'com.dejavu.chat')
-          app_text = app_text.replace('com.example.dejavu', 'com.dejavu.chat')
           if app.suffix == '.kts':
               app_text = re.sub(r'namespace\s*=\s*"[^"]+"', 'namespace = "com.dejavu.chat"', app_text)
               app_text = re.sub(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.dejavu.chat"', app_text)
@@ -85,23 +56,7 @@ jobs:
           if 'com.dejavu.dejavu' in app_text or 'com.example.dejavu' in app_text:
               raise SystemExit('Generated Android package ID was not normalized')
           settings.write_text(settings_text)
-          # AGP 8.6.1 requires Gradle 8.7+. Pin a known compatible wrapper
-          # instead of relying on Flutter's generated (older) default.
-          wrapper = Path('android/gradle/wrapper/gradle-wrapper.properties')
-          if not wrapper.exists():
-              raise SystemExit('Gradle wrapper properties file missing: ' + str(wrapper))
-          wrapper_text = wrapper.read_text()
-          wrapper_lines = wrapper_text.splitlines()
-          url_lines = [i for i, line in enumerate(wrapper_lines) if line.startswith('distributionUrl=')]
-          if len(url_lines) != 1:
-              raise SystemExit('Expected exactly one Gradle distributionUrl, found ' + str(len(url_lines)))
-          wrapper_lines[url_lines[0]] = 'distributionUrl=https\\://services.gradle.org/distributions/gradle-8.10.2-all.zip'
-          wrapper_text = '\n'.join(wrapper_lines) + '\n'
-          if 'gradle-8.10.2-all.zip' not in wrapper_text:
-              raise SystemExit('Could not set Gradle wrapper to 8.10.2')
-          wrapper.write_text(wrapper_text)
-          print('Verified Gradle wrapper 8.10.2 (compatible with AGP 8.6.1).')
-
+          print('Using Flutter stable generated AGP, Kotlin and Gradle versions.')
           activity_files = list(Path('android/app/src/main').rglob('MainActivity.kt'))
           if len(activity_files) != 1:
               raise SystemExit('Expected exactly one generated MainActivity.kt, found ' + str(len(activity_files)))
@@ -159,8 +114,13 @@ jobs:
           if gradle is None:
               raise SystemExit('Android app Gradle file missing')
           source = gradle.read_text()
-          # flutter_webrtc and mobile_scanner now require Android SDK 36.
-          source = re.sub(r'compileSdk(?:Version)?\s*(?:=\s*)?\d+', 'compileSdk = 36' if gradle.suffix == '.kts' else 'compileSdkVersion 36', source, count=1)
+          # Pin compileSdk to the Android API required by the current media/QR plugins.
+          if gradle.suffix == '.kts':
+              source, count = re.subn(r'compileSdk\s*=\s*[^\s]+', 'compileSdk = 36', source, count=1)
+          else:
+              source, count = re.subn(r'compileSdk(?:Version)?\s+(?:flutter\.compileSdkVersion|\d+)', 'compileSdkVersion 36', source, count=1)
+          if count != 1:
+              raise SystemExit('Could not normalize compileSdk declaration in ' + str(gradle))
           lines = source.splitlines()
           changed = False
           for i, line in enumerate(lines):
@@ -266,7 +226,7 @@ jobs:
       - name: Analyze Dart source
         run: flutter analyze
       - name: Build release APK
-        run: flutter build apk --release --dart-define=DEJAVU_MEDIA_UPLOAD_URL=${{ vars.DEJAVU_MEDIA_UPLOAD_URL }}
+        run: flutter build apk --release --build-number ${{ github.run_number }} --dart-define=DEJAVU_MEDIA_UPLOAD_URL=${{ vars.DEJAVU_MEDIA_UPLOAD_URL }}
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
