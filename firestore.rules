@@ -171,6 +171,35 @@ service cloud.firestore {
         }
       }
     }
+    match /calls/{callId} {
+      function participant() {
+        return signedIn() && (request.auth.uid == resource.data.callerUid || request.auth.uid == resource.data.calleeUid);
+      }
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['callerUid','calleeUid','callerName','calleeName','media','status','createdAt','updatedAt'])
+        && request.resource.data.callerUid == request.auth.uid
+        && request.resource.data.calleeUid is string && request.resource.data.calleeUid != request.auth.uid
+        && request.resource.data.media in ['audio','video']
+        && request.resource.data.status == 'ringing'
+        && request.resource.data.createdAt == request.time;
+      allow read: if participant();
+      allow update: if participant()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offer','answer','status','acceptedAt','endedAt','updatedAt'])
+        && (request.auth.uid == resource.data.callerUid
+          ? (('offer' in request.resource.data && request.resource.data.status == resource.data.status) || request.resource.data.status == 'ended')
+          : (('answer' in request.resource.data && request.resource.data.status == 'accepted') || request.resource.data.status in ['declined','ended']));
+      allow delete: if false;
+      match /callerCandidates/{candidateId} {
+        allow read: if signedIn() && request.auth.uid in [get(/databases/$(database)/documents/calls/$(callId)).data.callerUid,get(/databases/$(database)/documents/calls/$(callId)).data.calleeUid];
+        allow create: if signedIn() && request.auth.uid == get(/databases/$(database)/documents/calls/$(callId)).data.callerUid;
+        allow update, delete: if false;
+      }
+      match /calleeCandidates/{candidateId} {
+        allow read: if signedIn() && request.auth.uid in [get(/databases/$(database)/documents/calls/$(callId)).data.callerUid,get(/databases/$(database)/documents/calls/$(callId)).data.calleeUid];
+        allow create: if signedIn() && request.auth.uid == get(/databases/$(database)/documents/calls/$(callId)).data.calleeUid;
+        allow update, delete: if false;
+      }
+    }
     match /moments/{momentId} {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid
