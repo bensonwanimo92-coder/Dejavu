@@ -177,8 +177,20 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                             if (m['replyToText'] is String)
                               Text('↪ ${m['replyToText']}', style: const TextStyle(color: Colors.white70, fontSize: 11)),
                             Text(body, style: const TextStyle(color: Colors.white)),
-                            if (m['pinned'] == true) const Icon(Icons.push_pin, size: 13, color: Colors.white70),
-                            if (mine) const Icon(Icons.check, size: 13, color: Colors.white70),
+                            if (m['pinned'] == true)
+                              const Icon(Icons.push_pin, size: 13, color: Colors.white70),
+                            const SizedBox(height: 5),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(_messageTime(m['createdAt']),
+                                  style: const TextStyle(color: Colors.white60, fontSize: 10)),
+                                if (mine) ...[
+                                  const SizedBox(width: 5),
+                                  _ReceiptIndicator(conversationId: widget.chatId, messageId: doc.id),
+                                ],
+                              ],
+                            ),
                           ],
                         ),
                       ),
@@ -198,5 +210,35 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           IconButton(onPressed: sending ? null : send, icon: const Icon(Icons.send, color: Color(0xff13c6d8))),
         ]))),
       ])));
+  }
+}
+
+String _messageTime(dynamic value) {
+  DateTime? date;
+  if (value is Timestamp) date = value.toDate();
+  if (value is DateTime) date = value;
+  if (date == null) return '';
+  final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
+  final minute = date.minute.toString().padLeft(2, '0');
+  return '$hour:$minute ${date.hour >= 12 ? 'PM' : 'AM'}';
+}
+
+class _ReceiptIndicator extends StatelessWidget {
+  const _ReceiptIndicator({required this.conversationId, required this.messageId});
+  final String conversationId;
+  final String messageId;
+  @override
+  Widget build(BuildContext context) {
+    final receipts = FirebaseFirestore.instance.collection('conversations').doc(conversationId)
+      .collection('messages').doc(messageId).collection('receipts');
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: receipts.snapshots(),
+      builder: (context, snapshot) {
+        final states = snapshot.data?.docs.map((doc) => doc.data()['state']).whereType<String>().toList() ?? const <String>[];
+        final read = states.contains('read');
+        final delivered = states.contains('delivered') || read;
+        return Icon(Icons.done_all, size: 14, color: read ? const Color(0xff48d9ff) : delivered ? Colors.white70 : Colors.white38);
+      },
+    );
   }
 }
