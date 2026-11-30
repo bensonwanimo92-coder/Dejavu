@@ -41,3 +41,9 @@
 - App theme seed, app bars and input surfaces aligned to De~javu navy/cyan/purple direction.
 - Firebase rules profile-field allowlist corrected for profile-editor timestamp writes; unrestricted Moment updates disabled until safe field-level rules exist.
 - These changes are source-level until the latest CI run and user-device/Firebase verification complete. Calling, voice notes, Moments audience enforcement, translation engine and callable-backed features remain open work.
+
+
+## 2026-11-30 — Voice-note integration
+- Added in-chat AAC recording with recording timer, stop-and-send, Storage upload progress and Firestore media-message publication.
+- Added microphone permission to the generated Android manifest and audio playback controls to voice-note bubbles.
+- This is source-level implementation pending the latest CI build and real Android permission/audio playback verification.

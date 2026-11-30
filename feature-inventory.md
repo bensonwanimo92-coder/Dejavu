@@ -120,3 +120,11 @@ Privacy/presence groundwork: private privacy-settings persistence and best-effor
 - [x] Moments viewer supports zoomable photos and video playback controls.
 - [x] App-wide Material theme aligned to navy, cyan and restrained purple.
 - [ ] Device verification, receipt preference enforcement, Moments audience enforcement, upload cancellation/retry and complete media/chat integration.
+
+
+## Voice notes — 2026-11-30 (source-level)
+- [x] Microphone permission added to generated Android manifest during CI scaffold.
+- [x] AAC voice recording to app temporary storage with elapsed timer and stop/send action.
+- [x] Voice-note upload uses authenticated conversation-scoped Storage path and publishes constrained media message metadata.
+- [x] Chat media bubble includes audio playback controls.
+- [ ] CI build, microphone permission prompt, playback and Firebase Storage/rules device verification.

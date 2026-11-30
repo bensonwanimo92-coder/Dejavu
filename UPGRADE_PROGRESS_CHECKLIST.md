@@ -8,7 +8,7 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding
 - Branch checkpoint: 2026-11-30
 - Current stage: connected UI, media workflow, and release validation
 - CI: Run #130 (ID 46433363419) completed successfully for commit bae9f71; Moments and chat media updates are queued for fresh branch validation
-- Source milestones: branch/checklist isolation; navy/cyan/purple app theme; chat list/navigation; chat timestamps and receipt indicators; photo/video chat upload and playback; Moments viewer, camera/gallery capture, captions and upload progress; Firebase profile timestamp rule correction and restricted Moment updates
+- Source milestones: branch/checklist isolation; navy/cyan/purple app theme; chat list/navigation; timestamps and receipt indicators; photo/video/voice-note chat upload and playback; Moments camera/gallery capture, captions, progress and immersive viewer; Firebase profile timestamp rule correction and restricted Moment updates
 - Not yet verified on latest commit: APK completion, runtime/device behavior, Firebase deployment and full rules test suite
 
 ## Guardrails / checkpoint
@@ -69,7 +69,7 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding
 - [ ] QR/contact integration review
 
 ## Phase 6 — Communication/calls
-- [ ] Voice note recording, upload, playback
+- [~] Voice-note recording, upload and playback implemented in source with microphone permission and AAC upload; latest CI/device validation pending
 - [ ] Calls UI/history
 - [ ] Actual audio/video calling infrastructure and deployment feasibility
 - [ ] Explicitly mark server/infrastructure/device blockers
