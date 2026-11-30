@@ -14,11 +14,11 @@ class DeJavuCallService {
   String get uid => auth.currentUser?.uid ?? (throw StateError('Sign in to call.'));
   CollectionReference<Map<String, dynamic>> get calls => db.collection('calls');
 
-  Future<String> createCall({required String peerUid, required String peerName, required bool video}) async {
+  Future<String> createCall({required String conversationId, required String peerUid, required String peerName, required bool video}) async {
     if (peerUid.isEmpty || peerUid == uid) throw ArgumentError('Invalid call recipient.');
     final ref = calls.doc();
     await ref.set({
-      'callerUid': uid, 'calleeUid': peerUid,
+      'conversationId': conversationId, 'callerUid': uid, 'calleeUid': peerUid,
       'callerName': auth.currentUser?.displayName ?? '',
       'calleeName': peerName, 'media': video ? 'video' : 'audio',
       'status': 'ringing', 'createdAt': FieldValue.serverTimestamp(),
