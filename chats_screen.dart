@@ -21,7 +21,7 @@ class ChatsScreen extends StatelessWidget {
         if (docs.isEmpty) return const Center(child: Text('Your chats will appear here.'));
         return ListView.separated(itemCount: docs.length, separatorBuilder: (_, __) => const Divider(height: 1),
           itemBuilder: (context, index) { final doc=docs[index]; final data=doc.data(); final title=data['title'] is String?data['title'] as String:'Conversation'; final last=data['lastMessage'] is String?data['lastMessage'] as String:'';
-            return ListTile(leading: const CircleAvatar(child: Icon(Icons.person_outline)),title: Text(title),subtitle: Text(last,maxLines:1,overflow:TextOverflow.ellipsis),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatScreen(chatId:doc.id,title:title)));});
+            return ListTile(leading: const CircleAvatar(child: Icon(Icons.person_outline)),title: Text(title),subtitle: Text(last,maxLines:1,overflow:TextOverflow.ellipsis),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatScreen(chatId:doc.id,title:title))));});
       }),
       floatingActionButton: FloatingActionButton(onPressed:()=>showDialog<void>(context:context,builder:(_)=>const _NewChatDialog()),child:const Icon(Icons.person_add_alt_1)));
   }
