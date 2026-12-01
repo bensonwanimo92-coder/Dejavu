@@ -1,5 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';\nimport 'package:cloud_functions/cloud_functions.dart';
 
 /// Username discovery uses Firestore directly, avoiding a Cloud Function.
 /// Username reservation remains transactional in ProfileService.
@@ -20,7 +20,7 @@ class ContactDiscoveryService {
     return {'found': true, 'uid': snap.data()!['uid'], 'username': normalized};
   }
 
-  Stream<QuerySnapshot<Map<String, dynamic>>> usernameChangeInbox() =>
+  Future<void> addByUsername(String username) async {\n    final result = await searchUsername(username);\n    if (result['found'] != true || result['uid'] is! String) throw StateError('Username not found.');\n    final targetUid = result['uid'] as String;\n    if (targetUid == _uid) throw StateError('You cannot add yourself.');\n    await FirebaseFunctions.instance.httpsCallable('addContactByUid').call({'contactUid': targetUid});\n  }\n\n  Stream<QuerySnapshot<Map<String, dynamic>>> usernameChangeInbox() =>
       _db.collection('users').doc(_uid).collection('contacts').snapshots();
 
   /// Spark-only deployments currently have no server-side acknowledgement
