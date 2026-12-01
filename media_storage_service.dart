@@ -26,8 +26,14 @@ class MediaStorageService {
     var sent = 0;
     await for (final chunk in file.openRead()) { request.sink.add(chunk); sent += chunk.length; onProgress?.call(sent / bytes); }
     await request.sink.close();
-    final response = await _client.send(request);
-    final body = await response.stream.bytesToString();
+    final response = await _client.send(request).timeout(
+      const Duration(seconds: 45),
+      onTimeout: () => throw TimeoutException('Upload server timed out after 45 seconds.'),
+    );
+    final body = await response.stream.bytesToString().timeout(
+      const Duration(seconds: 30),
+      onTimeout: () => throw TimeoutException('Server response timed out while finalizing upload.'),
+    );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       var message = body;
       try { message = (jsonDecode(body) as Map<String, dynamic>)['error']?.toString() ?? body; } catch (_) {}
