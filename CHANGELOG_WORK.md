@@ -33,3 +33,32 @@
 - Constrained block-list creation to the owner, target UID, server timestamp, and optional note (max 120 chars); disallowed updates and self-blocking.
 - Hardened block-note truncation in client service.
 - Not emulator-verified; rules need Firebase Emulator tests and service-flow validation.
+
+
+## 2026-11-30 — Integrated chat, Moments and visual pass
+- Chat bubbles now render message timestamps and live receipt-state indicators from per-message receipt documents.
+- Moments composition now offers camera/gallery photo and video capture, optional captions, 30 MB guard, and upload progress feedback before publishing the 24-hour record.
+- App theme seed, app bars and input surfaces aligned to De~javu navy/cyan/purple direction.
+- Firebase rules profile-field allowlist corrected for profile-editor timestamp writes; unrestricted Moment updates disabled until safe field-level rules exist.
+- These changes are source-level until the latest CI run and user-device/Firebase verification complete. Calling, voice notes, Moments audience enforcement, translation engine and callable-backed features remain open work.
+
+
+## 2026-11-30 — Voice-note integration
+- Added in-chat AAC recording with recording timer, stop-and-send, Storage upload progress and Firestore media-message publication.
+- Added microphone permission to the generated Android manifest and audio playback controls to voice-note bubbles.
+- This is source-level implementation pending the latest CI build and real Android permission/audio playback verification.
+
+
+## 2026-11-30 — Spark-compatible messaging and rules alignment
+- Replaced callable-backed core reply, reaction, pin, edit and delete client operations with Firestore-native transactions/writes and constrained rules, avoiding callable Cloud Functions for those chat actions on the Spark plan.
+- Added per-user reaction documents and aggregate reaction display.
+- Corrected Storage rules line endings; constrained owner translation preference data in Firestore rules.
+- Remaining blockers are explicit: call transport/TURN, translation engine provider, Moments audience enforcement, callable-backed group/contact workflows and rule-emulator/device verification.
+
+
+## 2026-11-30 — Username, media backend and calls
+- Added live username availability to onboarding and exposed the username on profile editor; direct chat username lookup already uses the reserved mapping.
+- Added authenticated Cloudflare R2 Worker and Flutter uploader for profile photos and photo/video Moments, removing their dependency on Firebase Storage's Spark-inaccessible buckets.
+- Added WebRTC audio/video peer connection screens, Firestore call signaling and participant-scoped call rules. Optional TURN credentials are generated server-side by the Worker and remain disabled until paid relay credentials are approved.
+- CI found a malformed username-service insertion and lint issues; rewrote ProfileService and corrected analyzer findings. Latest branch build still pending.
+- Explicit remaining boundary: chat attachments and voice notes still use Firebase Storage; R2 deployment, TURN approval/configuration, Firebase rules deployment and two-device validation remain outstanding.
