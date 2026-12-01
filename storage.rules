@@ -11,7 +11,9 @@ service firebase.storage {
         || request.resource.contentType.matches('audio/(mpeg|mp4|aac|ogg|wav|webm)')
         || request.resource.contentType in ['application/pdf','text/plain','application/zip','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
     }
-    match /profiles/{uid}/{fileName} { allow read: if signedIn(); allow create, update: if signedIn() && uid == request.auth.uid && request.resource.contentType.matches('image/.*') && request.resource.size <= 5 * 1024 * 1024; allow delete: if signedIn() && uid == request.auth.uid; }\n    match /moments/{uid}/{fileName} { allow read: if signedIn(); allow create: if signedIn() && uid == request.auth.uid && safeType() && request.resource.size <= 30 * 1024 * 1024; allow delete: if signedIn() && uid == request.auth.uid; allow update: if false; }\n    match /conversations/{chatId}/{uid}/{fileId} {
+    match /profiles/{uid}/{fileName} { allow read: if signedIn(); allow create, update: if signedIn() && uid == request.auth.uid && request.resource.contentType.matches('image/.*') && request.resource.size <= 5 * 1024 * 1024; allow delete: if signedIn() && uid == request.auth.uid; }
+    match /moments/{uid}/{fileName} { allow read: if signedIn(); allow create: if signedIn() && uid == request.auth.uid && safeType() && request.resource.size <= 30 * 1024 * 1024; allow delete: if signedIn() && uid == request.auth.uid; allow update: if false; }
+    match /conversations/{chatId}/{uid}/{fileId} {
       allow read: if member(chatId);
       allow create: if member(chatId) && signedIn() && uid == request.auth.uid && safeType()
         && request.resource.size > 0 && request.resource.size <= 40 * 1024 * 1024;

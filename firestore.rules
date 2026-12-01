@@ -24,28 +24,58 @@ service cloud.firestore {
         && request.resource.data.deliveryState == 'pending';
     }
     function validTextMessage() {
-      return request.resource.data.keys().hasOnly(['senderId','text','createdAt','status'])
+      return request.resource.data.keys().hasOnly(['senderId','text','createdAt','status','replyToId','replyToText'])
         && request.resource.data.senderId == request.auth.uid
         && request.resource.data.text is string
         && request.resource.data.text.size() > 0
         && request.resource.data.text.size() <= 4000
         && request.resource.data.status == 'sent'
-        && request.resource.data.createdAt == request.time;
+        && request.resource.data.createdAt == request.time
+        && (('replyToId' in request.resource.data) == ('replyToText' in request.resource.data))
+        && (!('replyToId' in request.resource.data) || (request.resource.data.replyToId is string
+          && request.resource.data.replyToId.size() > 0
+          && request.resource.data.replyToText is string
+          && request.resource.data.replyToText.size() <= 500));
     }
 
     match /users/{uid} {
       allow read: if me(uid);
-      allow create, update: if me(uid) && request.resource.data.keys().hasOnly([
-        'username','displayName','photoUrl','bio','createdAt','usernameUpdatedAt','settings'
-      ]);
+      allow create, update: if me(uid)
+        && request.resource.data.keys().hasOnly([
+          'username','displayName','photoUrl','bio','createdAt','updatedAt','usernameUpdatedAt','settings','translationSettings'
+        ])
+        && (!('translationSettings' in request.resource.data)
+          || (request.resource.data.translationSettings is map
+            && request.resource.data.translationSettings.keys().hasOnly(['enabled','language','updatedAt'])
+            && request.resource.data.translationSettings.enabled is bool
+            && request.resource.data.translationSettings.language in ['en','sw','zh','fr','ar','es','pt','hi','ja','ko','de','ru','it','tr','nl']
+            && request.resource.data.translationSettings.updatedAt == request.time));
       allow delete: if me(uid);
+      // Translation preference writes are owner-only and schema constrained.
+      // This stores preferences only; it does not imply a translation provider is connected.
       match /chats/{chatId} { allow read, write: if me(uid); }
+      // Keep nested translation settings in the user document schema.
+
       match /contacts/{contactUid} {
         allow read: if me(uid);
-        allow update: if me(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['localAlias','aliasUpdatedAt'])
-          && request.resource.data.localAlias is string && request.resource.data.localAlias.size() <= 80
-          && request.resource.data.aliasUpdatedAt == request.time;
-        allow create, delete: if false;
+        allow create: if me(uid)
+          && request.resource.data.keys().hasOnly(['uid','lastKnownUsername','addedAt'])
+          && request.resource.data.uid == contactUid
+          && request.resource.data.lastKnownUsername is string
+          && request.resource.data.lastKnownUsername.size() <= 24
+          && request.resource.data.addedAt == request.time;
+        allow update: if me(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'localAlias','aliasUpdatedAt','lastKnownUsername','usernameAcknowledgedAt'
+          ])
+          && (!('localAlias' in request.resource.data)
+            || (request.resource.data.localAlias is string && request.resource.data.localAlias.size() <= 80))
+          && (!('aliasUpdatedAt' in request.resource.data) || request.resource.data.aliasUpdatedAt == request.time)
+          && (!('lastKnownUsername' in request.resource.data)
+            || (request.resource.data.lastKnownUsername is string && request.resource.data.lastKnownUsername.size() <= 24))
+          && (!('usernameAcknowledgedAt' in request.resource.data)
+            || request.resource.data.usernameAcknowledgedAt == request.time);
+        allow delete: if me(uid);
       }
       match /contacts/{contactUid}/usernameChanges/{changeId} { allow read: if me(uid); allow write: if false; }
       match /devices/{deviceId} { allow read: if me(uid); allow write: if false; }
@@ -112,15 +142,35 @@ service cloud.firestore {
       match /messages/{messageId} {
         allow read: if member(chatId);
         allow create: if member(chatId) && (validTextMessage() || validMediaMessage())
+          && (!('replyToId' in request.resource.data) || (exists(/databases/$(database)/documents/conversations/$(chatId)/messages/$(request.resource.data.replyToId))
+            && (get(/databases/$(database)/documents/conversations/$(chatId)/messages/$(request.resource.data.replyToId)).data.text == request.resource.data.replyToText
+              || (get(/databases/$(database)/documents/conversations/$(chatId)/messages/$(request.resource.data.replyToId)).data.kind == 'media' && request.resource.data.replyToText == '[Media]'))))
           && (get(/databases/$(database)/documents/conversations/$(chatId)).data.type == 'group'
             || (!blocked(request.auth.uid, get(/databases/$(database)/documents/conversations/$(chatId)).data.members[0])
               && !blocked(request.auth.uid, get(/databases/$(database)/documents/conversations/$(chatId)).data.members[1])));
-        allow update: if member(chatId) && resource.data.senderId == request.auth.uid
-          && request.resource.data.senderId == resource.data.senderId
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text'])
-          && request.resource.data.text is string && request.resource.data.text.size() > 0
-          && request.resource.data.text.size() <= 4000;
+        allow update: if member(chatId) && (
+          (resource.data.senderId == request.auth.uid
+            && request.resource.data.senderId == resource.data.senderId
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text'])
+            && request.resource.data.text is string && request.resource.data.text.size() > 0
+            && request.resource.data.text.size() <= 4000)
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinned','pinnedBy','pinnedAt'])
+            && request.resource.data.pinned is bool
+            && request.resource.data.pinnedBy == request.auth.uid
+            && (request.resource.data.pinned
+              ? request.resource.data.pinnedAt == request.time
+              : request.resource.data.pinnedAt == null))
+        );
         allow delete: if member(chatId) && resource.data.senderId == request.auth.uid;
+        match /reactions/{reactionUid} {
+          allow read: if member(chatId);
+          allow create, update: if member(chatId) && request.auth.uid == reactionUid
+            && request.resource.data.keys().hasOnly(['uid','emoji','createdAt'])
+            && request.resource.data.uid == reactionUid
+            && request.resource.data.emoji in ['👍','❤️','😂','😮','😢','🙏','🔥','🎉']
+            && request.resource.data.createdAt == request.time;
+          allow delete: if member(chatId) && request.auth.uid == reactionUid;
+        }
         match /receipts/{receiptUid} {
           allow read: if member(chatId);
           allow create, update: if member(chatId) && request.auth.uid == receiptUid
@@ -135,6 +185,46 @@ service cloud.firestore {
         }
       }
     }
+    match /calls/{callId} {
+      function participant() {
+        return signedIn() && (request.auth.uid == resource.data.callerUid || request.auth.uid == resource.data.calleeUid);
+      }
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['conversationId','callerUid','calleeUid','callerName','calleeName','media','status','createdAt','updatedAt'])
+        && request.resource.data.conversationId is string
+        && member(request.resource.data.conversationId)
+        && request.resource.data.callerUid == request.auth.uid
+        && request.resource.data.calleeUid is string && request.resource.data.calleeUid != request.auth.uid
+        && request.resource.data.calleeUid in get(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)).data.members
+        && request.resource.data.media in ['audio','video']
+        && request.resource.data.status == 'ringing'
+        && request.resource.data.createdAt == request.time;
+      allow read: if participant();
+      allow update: if participant()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offer','answer','status','acceptedAt','endedAt','updatedAt'])
+        && (request.auth.uid == resource.data.callerUid
+          ? ((('offer' in request.resource.data) && request.resource.data.offer is map
+              && request.resource.data.offer.sdp is string && request.resource.data.offer.sdp.size() <= 20000
+              && request.resource.data.status == resource.data.status) || request.resource.data.status == 'ended')
+          : (((('answer' in request.resource.data) && request.resource.data.answer is map
+              && request.resource.data.answer.sdp is string && request.resource.data.answer.sdp.size() <= 20000)
+              && request.resource.data.status == 'accepted') || request.resource.data.status in ['declined','ended']));
+      allow delete: if false;
+      match /callerCandidates/{candidateId} {
+        allow read: if signedIn() && request.auth.uid in [get(/databases/$(database)/documents/calls/$(callId)).data.callerUid,get(/databases/$(database)/documents/calls/$(callId)).data.calleeUid];
+        allow create: if signedIn() && request.auth.uid == get(/databases/$(database)/documents/calls/$(callId)).data.callerUid
+          && request.resource.data.keys().hasOnly(['candidate','sdpMid','sdpMLineIndex','usernameFragment'])
+          && request.resource.data.candidate is string && request.resource.data.candidate.size() <= 2000;
+        allow update, delete: if false;
+      }
+      match /calleeCandidates/{candidateId} {
+        allow read: if signedIn() && request.auth.uid in [get(/databases/$(database)/documents/calls/$(callId)).data.callerUid,get(/databases/$(database)/documents/calls/$(callId)).data.calleeUid];
+        allow create: if signedIn() && request.auth.uid == get(/databases/$(database)/documents/calls/$(callId)).data.calleeUid
+          && request.resource.data.keys().hasOnly(['candidate','sdpMid','sdpMLineIndex','usernameFragment'])
+          && request.resource.data.candidate is string && request.resource.data.candidate.size() <= 2000;
+        allow update, delete: if false;
+      }
+    }
     match /moments/{momentId} {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid
@@ -144,7 +234,7 @@ service cloud.firestore {
         && request.resource.data.expiresAt > request.time
         && request.resource.data.expiresAt <= request.time + duration.value(24, 'h')
         && (request.resource.data.kind == 'text' ? request.resource.data.text is string && request.resource.data.text.size() <= 600 : request.resource.data.mediaUrl is string);
-      allow update: if signedIn() && resource.data.uid == request.auth.uid;
+      allow update: if false; // Moment edits/views require a narrowly scoped schema before client writes are enabled.
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
     match /groups/{groupId} {
