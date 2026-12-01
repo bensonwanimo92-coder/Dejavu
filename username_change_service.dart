@@ -12,9 +12,19 @@ class UsernameChangeService {
     final profile = await _db.collection('publicProfiles').doc(contactUid).get();
     if (!profile.exists) throw StateError('Profile not found');
     final username = profile.data()?['username'] as String? ?? '';
-    await _db.collection('users').doc(_uid).collection('contacts').doc(contactUid).set({
-      'uid': contactUid, 'lastKnownUsername': username, 'addedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    final contactRef = _db.collection('users').doc(_uid).collection('contacts').doc(contactUid);
+    final contactSnap = await contactRef.get();
+    if (contactSnap.exists) {
+      // Existing contact updates are restricted by Firestore rules to username metadata.
+      await contactRef.update({'lastKnownUsername': username});
+    } else {
+      // New contact creation uses the exact permitted creation schema.
+      await contactRef.set({
+        'uid': contactUid,
+        'lastKnownUsername': username,
+        'addedAt': FieldValue.serverTimestamp(),
+      });
+    }
   }
   Stream<QuerySnapshot<Map<String, dynamic>>> contactChanges() => _db.collection('users').doc(_uid).collection('contacts').snapshots();
   Future<Map<String, dynamic>?> currentProfile(String uid) async => (await _db.collection('publicProfiles').doc(uid).get()).data();
