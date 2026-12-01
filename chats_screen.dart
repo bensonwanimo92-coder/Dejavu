@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../services/conversation_service.dart';
+import 'contact_discovery_service.dart';
 import 'chat_screen.dart';
 import 'contact_qr_screen.dart';
 
@@ -154,16 +155,12 @@ class _NewChatDialogState extends State<_NewChatDialog> {
     });
 
     try {
-      final mapping = await FirebaseFirestore.instance
-          .collection('usernames')
-          .doc(username)
-          .get();
-      final data = mapping.data();
-      if (!mapping.exists || data?['uid'] is! String) {
+      final discovery = ContactDiscoveryService();
+      final result = await discovery.searchUsername(username);
+      if (result['found'] != true || result['uid'] is! String) {
         throw StateError('No account uses @$username');
       }
-
-      final otherUid = data!['uid'] as String;
+      final otherUid = result['uid'] as String;
       if (otherUid == FirebaseAuth.instance.currentUser?.uid) {
         throw StateError('You cannot start a chat with yourself.');
       }
