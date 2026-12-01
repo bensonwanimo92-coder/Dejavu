@@ -240,12 +240,21 @@ jobs:
         run: dart run flutter_launcher_icons
       - name: Analyze Dart source
         run: flutter analyze
-      - name: Build release APK
-        run: flutter build apk --release --build-number ${{ github.run_number }} --dart-define=DEJAVU_MEDIA_UPLOAD_URL=${{ vars.DEJAVU_MEDIA_UPLOAD_URL }}
-      - name: Upload APK artifacts
+      - name: Build ABI-split release APKs
+        run: flutter build apk --release --split-per-abi --build-number ${{ github.run_number }} --dart-define=DEJAVU_MEDIA_UPLOAD_URL=${{ vars.DEJAVU_MEDIA_UPLOAD_URL }}
+      - name: Upload smaller arm64 APK
         uses: actions/upload-artifact@v4
         with:
-          name: dejavu-release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: dejavu-arm64-release-apk
+          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
           if-no-files-found: error
+          retention-days: 14
+      - name: Upload other ABI APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: dejavu-other-abi-release-apks
+          path: |
+            build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+            build/app/outputs/flutter-apk/app-x86_64-release.apk
+          if-no-files-found: warn
           retention-days: 14
