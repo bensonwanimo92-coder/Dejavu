@@ -1,15 +1,6 @@
 {
   "firestore": {
-    "rules": "firestore.rules"
-  },
-  "storage": {
-    "rules": "storage.rules"
-  },
-  "functions": {
-    "source": "functions",
-    "runtime": "nodejs20",
-    "predeploy": [
-      "npm --prefix functions run build"
-    ]
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
   }
 }
