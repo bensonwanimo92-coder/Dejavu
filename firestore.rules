@@ -114,7 +114,7 @@ service cloud.firestore {
       // hasAny is explicit and keeps the query restricted to member chats.
       allow list: if signedIn()
         && resource.data.members is list
-        && resource.data.members.hasAny([request.auth.uid]);
+        && request.auth.uid in resource.data.members;
       allow create: if signedIn()
         && request.resource.data.members is list
         && request.resource.data.members.size() == 2
