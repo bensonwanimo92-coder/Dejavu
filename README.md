@@ -16,7 +16,8 @@ This branch is intentionally compatible with the Firebase Spark (free) plan:
 
 - Email/password sign-in and registration with a unique lowercase username.
 - Auth gate and profile completion.
-- Chats list using `chats/{chatId}`, with deterministic sorted-UID chat IDs.
+- Chats list using `chats/{chatId}`, with deterministic sorted-UID chat IDs and an unread-message dot.
+- Incoming messages are marked read when the conversation is opened; the chat-list dot clears when no unread incoming messages remain.
 - Username lookup in `users`; missing usernames display **User not found**.
 - Direct text messaging, descending message stream, cyan/white bubbles, and retryable sending.
 - Moments text feed with likes.
@@ -48,7 +49,7 @@ The additional `usernames/{lowercaseUsername}` reservation document is used to e
 - Moments currently post text. The schema retains the requested `type: text|image` field; image hosting is intentionally not implemented because Firebase Storage is excluded.
 - Calls are UI-only mock history. Voice/video calling is not implemented in this Spark-only scope.
 - Translation preferences are saved, but no translation provider is connected.
-- The Settings switches save preferences; read-receipt and typing-indicator enforcement is not yet wired into message delivery.
+- The read-receipt preference is saved, but currently opening a conversation marks incoming messages read regardless of that preference. Typing indicators are saved as a preference but are not yet implemented.
 - Firestore's signed-in user-profile read rule permits authenticated users to read profile documents, including the email field, because that read policy was explicitly requested. Consider separating private email data before a public production launch.
 
 ## Build
