@@ -7,8 +7,9 @@ service cloud.firestore {
     function owns(uid) {
       return signedIn() && request.auth.uid == uid;
     }
-    function chatMember() {
-      return signedIn() && request.auth.uid in resource.data.members;
+    function chatMember(chatId) {
+      return signedIn()
+        && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.members;
     }
 
     // User profile documents are searchable by authenticated users.
@@ -53,7 +54,7 @@ service cloud.firestore {
     }
 
     match /chats/{chatId} {
-      allow read: if chatMember();
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
       allow create: if signedIn()
         && request.auth.uid in request.resource.data.members
         && request.resource.data.members is list
@@ -63,7 +64,7 @@ service cloud.firestore {
         ])
         && request.resource.data.usernames is map
         && request.resource.data.lastMessage is string;
-      allow update: if chatMember()
+      allow update: if signedIn() && request.auth.uid in resource.data.members
         && request.resource.data.members == resource.data.members
         && request.resource.data.usernames == resource.data.usernames
         && request.resource.data.createdAt == resource.data.createdAt
@@ -72,8 +73,8 @@ service cloud.firestore {
       allow delete: if false;
 
       match /messages/{messageId} {
-        allow read: if chatMember();
-        allow create: if chatMember()
+        allow read: if chatMember(chatId);
+        allow create: if chatMember(chatId)
           && request.resource.data.keys().hasOnly([
             'senderId', 'text', 'originalText', 'createdAt', 'isRead'
           ])
@@ -85,11 +86,11 @@ service cloud.firestore {
           && request.resource.data.originalText.size() <= 4000
           && request.resource.data.createdAt == request.time
           && request.resource.data.isRead == false;
-        allow update: if chatMember()
+        allow update: if chatMember(chatId)
           && request.auth.uid != resource.data.senderId
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead'])
           && request.resource.data.isRead == true;
-        allow delete: if chatMember() && resource.data.senderId == request.auth.uid;
+        allow delete: if chatMember(chatId) && resource.data.senderId == request.auth.uid;
       }
     }
 
