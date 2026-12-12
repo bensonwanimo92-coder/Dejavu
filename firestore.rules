@@ -125,15 +125,16 @@ service cloud.firestore {
         && request.resource.data.usernames is map
         && request.resource.data.lastMessage is string
         && request.resource.data.createdAt == request.time;
-      // Existing chat members may update only the conversation preview.
-      // Avoid strict equality checks on legacy metadata fields; those checks
-      // can reject valid message batches even when membership is unchanged.
+      // A current member may update the conversation preview when sending.
+      // Keep the allowed change set narrow, but do not depend on unrelated
+      // legacy fields being present or unchanged.
       allow update: if isChatMember(resource.data.members)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'lastMessage','lastMessageAt'
         ])
         && request.resource.data.lastMessage is string
-        && request.resource.data.lastMessage.size() <= 4000;
+        && request.resource.data.lastMessage.size() <= 4000
+        && request.resource.data.lastMessageAt == request.time;
       allow delete: if false;
 
       match /messages/{messageId} {
@@ -142,18 +143,21 @@ service cloud.firestore {
             && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.members;
         }
         allow get, list: if parentChatMember();
+        // Messages require authenticated chat membership and a sender-owned
+        // payload. Optional fields are allowed so app revisions do not break
+        // delivery merely by adding metadata.
         allow create: if parentChatMember()
-          && request.resource.data.keys().hasOnly([
-            'senderId','text','originalText','createdAt','isRead'
-          ])
+          && request.resource.data.keys().hasAll(['senderId','text','createdAt'])
           && request.resource.data.senderId == request.auth.uid
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 4000
-          && request.resource.data.originalText is string
-          && request.resource.data.originalText.size() <= 4000
           && request.resource.data.createdAt == request.time
-          && request.resource.data.isRead == false;
+          && (!('originalText' in request.resource.data)
+              || (request.resource.data.originalText is string
+                  && request.resource.data.originalText.size() <= 4000))
+          && (!('isRead' in request.resource.data)
+              || request.resource.data.isRead == false);
         allow update: if parentChatMember()
           && request.auth.uid != resource.data.senderId
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead'])
