@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -108,12 +107,12 @@ class _LoginPageState extends State<LoginPage> {
       if(register){
         created=(await auth.createUserWithEmailAndPassword(email:email.text.trim(),password:password.text)).user;
         if(created==null) throw StateError('Account creation failed.');
-        await createProfile(created!,username.text,display.text.isEmpty?email.text.split('@').first:display.text);
+        await createProfile(created,username.text,display.text.isEmpty?email.text.split('@').first:display.text);
       } else {
         await auth.signInWithEmailAndPassword(email:email.text.trim(),password:password.text);
       }
     } catch(e) {
-      if(created!=null){try{await created!.delete();}catch(_){}}
+      if(created!=null){try{await created.delete();}catch(_){}}
       if(mounted)setState(()=>error=errorText(e));
     } finally {if(mounted)setState(()=>busy=false);}
   }
@@ -211,7 +210,36 @@ class ChatsPage extends StatelessWidget{
         if(docs.isEmpty)return EmptyState(icon:Icons.forum_outlined,title:'Your conversations start here',subtitle:'Find someone by username and say hello.',action:FilledButton.icon(onPressed:onAdd,icon:const Icon(Icons.person_add),label:const Text('Find a contact')));
         return ListView.separated(padding:const EdgeInsets.fromLTRB(12,10,12,90),itemCount:docs.length,separatorBuilder:(_,__)=>const SizedBox(height:6),itemBuilder:(c,i){
           final doc=docs[i],d=doc.data();final members=List<String>.from(d['members']??[]);final other=members.firstWhere((x)=>x!=uid,orElse:()=>'');final names=Map<String,dynamic>.from(d['usernames']??{});final name=names[other] as String? ?? 'Contact';final time=d['lastMessageAt'];
-          return Card(child:ListTile(leading:CircleAvatar(backgroundColor:const Color(0xFF173B55),child:Text(name.isEmpty?'?':name[0].toUpperCase(),style:const TextStyle(color:cyan))),title:Text('@'+name,style:const TextStyle(fontWeight:FontWeight.bold)),subtitle:Text(d['lastMessage'] as String? ?? 'Start a conversation',maxLines:1,overflow:TextOverflow.ellipsis),trailing:Text(time is Timestamp?DateFormat('HH:mm').format(time.toDate()):'',style:Theme.of(c).textTheme.labelSmall),onTap:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>ChatPage(chatId:doc.id,otherUid:other,username:name))));
+          return Card(
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: const Color(0xFF173B55),
+                child: Text(name.isEmpty ? '?' : name[0].toUpperCase(),
+                    style: const TextStyle(color: cyan)),
+              ),
+              title: Text('@' + name,
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text(
+                d['lastMessage'] as String? ?? 'Start a conversation',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: Text(
+                time is Timestamp ? DateFormat('HH:mm').format(time.toDate()) : '',
+                style: Theme.of(c).textTheme.labelSmall,
+              ),
+              onTap: () => Navigator.push(
+                c,
+                MaterialPageRoute(
+                  builder: (_) => ChatPage(
+                    chatId: doc.id,
+                    otherUid: other,
+                    username: name,
+                  ),
+                ),
+              ),
+            ),
+          );
         });
       }));
   }
@@ -278,7 +306,7 @@ class _ChatPageState extends State<ChatPage>{
         await batch.commit();failure=null;break;
       }catch(e){failure=e;if(attempt<4)await Future<void>.delayed(Duration(milliseconds:400*(1<<attempt)));}
     }
-    if(mounted)setState(() { sending=false; sendError=failure==null?null:errorText(failure!); if(failure!=null){composer.text=text; composer.selection=TextSelection.collapsed(offset:text.length);} });
+    if(mounted)setState(() { sending=false; sendError=failure==null?null:errorText(failure); if(failure!=null){composer.text=text; composer.selection=TextSelection.collapsed(offset:text.length);} });
   }
   @override Widget build(BuildContext context){
     final uid=auth.currentUser!.uid;final stream=db.collection('chats').doc(widget.chatId).collection('messages').orderBy('createdAt',descending:true).snapshots();
