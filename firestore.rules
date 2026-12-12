@@ -83,7 +83,12 @@ service cloud.firestore {
     }
 
     match /chats/{chatId} {
-      allow get, list: if isChatMember(resource.data.members);
+      // Permit a signed-in user to read a not-yet-created deterministic chat
+      // document during createOrGetChat; existing chats remain member-only.
+      allow get: if signedIn()
+        && (!exists(/databases/$(database)/documents/chats/$(chatId))
+            || request.auth.uid in resource.data.members);
+      allow list: if isChatMember(resource.data.members);
       allow create: if signedIn()
         && request.resource.data.members is list
         && request.resource.data.members.size() == 2
