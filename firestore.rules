@@ -41,6 +41,28 @@ service cloud.firestore {
       match /settings/{settingsId} {
         allow read, write: if owns(uid);
       }
+
+      // Private per-user contact and chat indexes used by older app screens.
+      match /contacts/{contactUid} {
+        allow get, list: if owns(uid);
+        allow create, update: if owns(uid)
+          && request.resource.data.keys().hasOnly([
+            'uid','lastKnownUsername','addedAt','usernameAcknowledgedAt'
+          ])
+          && request.resource.data.uid == contactUid
+          && request.resource.data.lastKnownUsername is string;
+        allow delete: if owns(uid);
+      }
+      match /chats/{chatId} {
+        allow get, list: if owns(uid);
+        allow create, update: if owns(uid)
+          && request.resource.data.keys().hasOnly([
+            'title','conversationId','updatedAt'
+          ])
+          && request.resource.data.title is string
+          && request.resource.data.conversationId is string;
+        allow delete: if owns(uid);
+      }
     }
 
     // Public, deliberately email-free directory used by username search.
@@ -88,7 +110,11 @@ service cloud.firestore {
       allow get: if signedIn()
         && (!exists(/databases/$(database)/documents/chats/$(chatId))
             || request.auth.uid in resource.data.members);
-      allow list: if isChatMember(resource.data.members);
+      // The Chats screen queries with members arrayContains current UID.
+      // hasAny is explicit and keeps the query restricted to member chats.
+      allow list: if signedIn()
+        && resource.data.members is list
+        && resource.data.members.hasAny([request.auth.uid]);
       allow create: if signedIn()
         && request.resource.data.members is list
         && request.resource.data.members.size() == 2
