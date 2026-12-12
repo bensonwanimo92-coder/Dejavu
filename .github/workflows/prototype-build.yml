@@ -2,7 +2,7 @@ name: De~javu Android APK Builds
 on:
   workflow_dispatch:
   push:
-    branches: [main, upgrade/full-redesign]
+    branches: [main, upgrade/full-redesign, spark-client-only-rebuild]
 concurrency:
   group: dejavu-android-${{ github.ref }}
   cancel-in-progress: true
@@ -141,7 +141,7 @@ jobs:
           screens = {'auth_gate.dart','chat_screen.dart','chats_screen.dart','home_screen.dart','sign_in_screen.dart','profile_setup_screen.dart','moments_screen.dart','settings_screen.dart','profile_editor_screen.dart','contact_qr_screen.dart'}
           local = {'outbox_database.dart'}
           root = Path('.')
-          sources = sorted(root.glob('*.dart'))
+          sources = [Path('main.dart'), Path('spark_app.dart')]
           for f in sources:
               if f.name == 'main.dart':
                   target = Path('lib/main.dart')
@@ -180,7 +180,7 @@ jobs:
                             'input.trim().isNotEmpty && input.trim().length <= 60')
               profile.write_text(s)
           # Drop root-level flattened copies so the analyzer only sees restored lib sources.
-          for f in sources:
+          for f in root.glob('*.dart'):
               f.unlink()
           Path('test/widget_test.dart').unlink(missing_ok=True)
           # Add playback dependencies required by the current media UI source.
@@ -196,12 +196,6 @@ jobs:
               else:
                   s += '\ndev_dependencies:\n  flutter_launcher_icons: ^0.14.3\n'
               s += '\nflutter_launcher_icons:\n  android: true\n  image_path: assets/dejavu_icon.png\n  adaptive_icon_background: "#05051f"\n  adaptive_icon_foreground: assets/dejavu_icon.png\n'
-          # record 5.2.0 allowed an obsolete Linux implementation to resolve
-          # beside record_platform_interface 1.6.0; pin the compatible implementation.
-          if 'dependency_overrides:' not in s:
-              s += '\ndependency_overrides:\n  record_linux: ^1.3.1\n'
-          elif 'record_linux:' not in s:
-              s += '\n  record_linux: ^1.3.1\n'
           pubspec.write_text(s)
           if not Path('google-services.json').exists():
               raise SystemExit('google-services.json missing from repository root')
