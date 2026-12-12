@@ -39,6 +39,7 @@ Future<void> createProfile(User user, String username, String displayName) async
   if (['admin','support','system','dejavu'].contains(name)) throw StateError('That username is reserved.');
   final nameRef = db.collection('usernames').doc(name);
   final userRef = db.collection('users').doc(user.uid);
+  final publicRef = db.collection('publicProfiles').doc(user.uid);
   await db.runTransaction((tx) async {
     final reserved = await tx.get(nameRef);
     if (reserved.exists && reserved.data()?['uid'] != user.uid) throw StateError('That username is already taken.');
@@ -51,6 +52,10 @@ Future<void> createProfile(User user, String username, String displayName) async
     tx.set(userRef, {
       'uid':user.uid,'username':name,'displayName':display,'bio':'',
       'email':user.email ?? '', 'photoUrl':'','createdAt':FieldValue.serverTimestamp(),
+    });
+    tx.set(publicRef, {
+      'uid':user.uid,'username':name,'displayName':display,'bio':'','photoUrl':'',
+      'updatedAt':FieldValue.serverTimestamp(),
     });
   });
 }
@@ -275,7 +280,7 @@ class _FindContactDialogState extends State<FindContactDialog>{
     if(!validUsername(name)){setState(()=>message='Enter a valid username (3–24 characters).');return;}
     setState(() { busy=true; message=null; profile=null; notFound=false; });
     try{
-      final result=await db.collection('users').where('username',isEqualTo:name).limit(1).get();
+      final result=await db.collection('publicProfiles').where('username',isEqualTo:name).limit(1).get();
       if(result.docs.isEmpty){setState(() { notFound=true; message='User not found'; });}
       else if(result.docs.first.id==auth.currentUser!.uid){setState(()=>message='That is your own username.');}
       else{setState(()=>profile={...result.docs.first.data(),'uid':result.docs.first.id});}
@@ -441,7 +446,7 @@ class _SettingsPageState extends State<SettingsPage>{
   Future<void> saveProfile()async{
     final uid=auth.currentUser!.uid,name=cleanUsername(username.text);if(!validUsername(name)){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter a valid username.')));return;}
     setState(()=>saving=true);
-    try{final newRef=db.collection('usernames').doc(name);await db.runTransaction((tx)async{
+    try{final newRef=db.collection('usernames').doc(name);final publicRef=db.collection('publicProfiles').doc(uid);await db.runTransaction((tx)async{
       final current=await tx.get(userRef);
       final old=current.data()?['username']??'';
       DocumentSnapshot<Map<String,dynamic>>? oldDoc;
@@ -457,6 +462,7 @@ class _SettingsPageState extends State<SettingsPage>{
         if(oldDoc!=null&&oldDoc.exists&&oldDoc.data()?['uid']==uid)tx.delete(oldRef!);
       }
       tx.update(userRef,{'username':name,'displayName':display.text.trim(),'bio':bio.text.trim(),'photoUrl':photo});
+      tx.set(publicRef,{'uid':uid,'username':name,'displayName':display.text.trim(),'bio':bio.text.trim(),'photoUrl':photo,'updatedAt':FieldValue.serverTimestamp()});
     });if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Profile changes saved.')));}
     catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(errorText(e))));}
     finally{if(mounted)setState(()=>saving=false);}
