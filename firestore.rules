@@ -125,13 +125,15 @@ service cloud.firestore {
         && request.resource.data.usernames is map
         && request.resource.data.lastMessage is string
         && request.resource.data.createdAt == request.time;
+      // Existing chat members may update only the conversation preview.
+      // Avoid strict equality checks on legacy metadata fields; those checks
+      // can reject valid message batches even when membership is unchanged.
       allow update: if isChatMember(resource.data.members)
-        && request.resource.data.members == resource.data.members
-        && request.resource.data.usernames == resource.data.usernames
-        && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'lastMessage','lastMessageAt'
-        ]);
+        ])
+        && request.resource.data.lastMessage is string
+        && request.resource.data.lastMessage.size() <= 4000;
       allow delete: if false;
 
       match /messages/{messageId} {
