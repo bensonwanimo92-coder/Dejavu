@@ -73,14 +73,6 @@ class DeJavuApp extends StatelessWidget {
             borderSide: const BorderSide(color: cyan),
           ),
         ),
-        cardTheme: CardTheme(
-          color: const Color(0xFF11243B),
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: BorderSide(color: Colors.white.withOpacity(.05)),
-          ),
-        ),
       ),
       home: const AuthGate(),
     );
