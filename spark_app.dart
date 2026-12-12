@@ -169,6 +169,22 @@ class _SetupPageState extends State<SetupPage>{
 class MainPage extends StatefulWidget {const MainPage({super.key});@override State<MainPage> createState()=>_MainPageState();}
 class _MainPageState extends State<MainPage>{
   int tab=0;
+  @override void initState(){super.initState();_syncPublicProfile();}
+  Future<void> _syncPublicProfile() async {
+    // Backfill the email-free directory for accounts created before this directory existed.
+    try {
+      final uid=auth.currentUser!.uid;
+      final snapshot=await db.collection('users').doc(uid).get();
+      final data=snapshot.data();
+      if(data==null)return;
+      await db.collection('publicProfiles').doc(uid).set({
+        'uid':uid,'username':data['username']??'',
+        'displayName':data['displayName']??'','bio':data['bio']??'',
+        'photoUrl':data['photoUrl']??'',
+        'updatedAt':FieldValue.serverTimestamp(),
+      },SetOptions(merge:true));
+    } catch (_) { /* a later profile save retries the directory sync */ }
+  }
   Future<void> findContact()async{
     final result=await showDialog<Map<String,dynamic>>(context:context,builder:(_)=>const FindContactDialog());
     if(result==null||!mounted)return;
@@ -472,7 +488,7 @@ class _SettingsPageState extends State<SettingsPage>{
   Future<void> deleteAccount()async{
     final pass=TextEditingController();final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Delete Account'),content:TextField(controller:pass,obscureText:true,decoration:const InputDecoration(labelText:'Current password')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,pass.text.isNotEmpty),child:const Text('Delete'))]));
     if(yes!=true){pass.dispose();return;}
-    try{final user=auth.currentUser!;await user.reauthenticateWithCredential(EmailAuthProvider.credential(email:user.email!,password:pass.text));final d=await userRef.get(),name=d.data()?['username']??'';final b=db.batch();b.delete(userRef);if(name.toString().isNotEmpty)b.delete(db.collection('usernames').doc(name));await b.commit();await user.delete();}
+    try{final user=auth.currentUser!;await user.reauthenticateWithCredential(EmailAuthProvider.credential(email:user.email!,password:pass.text));final d=await userRef.get(),name=d.data()?['username']??'';final b=db.batch();b.delete(userRef);b.delete(db.collection('publicProfiles').doc(user.uid));if(name.toString().isNotEmpty)b.delete(db.collection('usernames').doc(name));await b.commit();await user.delete();}
     catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(errorText(e))));}
     finally{pass.dispose();}
   }
