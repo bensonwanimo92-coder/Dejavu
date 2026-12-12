@@ -100,7 +100,7 @@ class _LoginPageState extends State<LoginPage> {
   bool register=false,busy=false,hide=true; String? error;
   @override void dispose(){email.dispose();password.dispose();username.dispose();display.dispose();super.dispose();}
   Future<void> submit() async {
-    setState(()=>{busy=true,error=null});
+    setState(() { busy=true; error=null; });
     User? created;
     try {
       if(email.text.trim().isEmpty || password.text.length<6) throw StateError('Enter a valid email and a password of at least 6 characters.');
@@ -139,7 +139,7 @@ class _LoginPageState extends State<LoginPage> {
       const SizedBox(height:18),
       FilledButton(onPressed:busy?null:submit,child:Text(busy?'Please wait…':register?'Create account':'Sign in')),
       if(!register)TextButton(onPressed:reset,child:const Text('Forgot password?')),
-      TextButton(onPressed:busy?null:()=>setState(()=>{register=!register,error=null}),child:Text(register?'Already have an account? Sign in':'New here? Create an account')),
+      TextButton(onPressed:busy?null:()=>setState(() { register=!register; error=null; }),child:Text(register?'Already have an account? Sign in':'New here? Create an account')),
     ])),
   ))));
 }
@@ -152,7 +152,7 @@ class _SetupPageState extends State<SetupPage>{
   final username=TextEditingController(),display=TextEditingController();bool busy=false;String? error;
   @override void initState(){super.initState();display.text=widget.user.email?.split('@').first??'';}
   @override void dispose(){username.dispose();display.dispose();super.dispose();}
-  Future<void> save()async{setState(()=>{busy=true,error=null});try{await createProfile(widget.user,username.text,display.text);}catch(e){if(mounted)setState(()=>error=errorText(e));}finally{if(mounted)setState(()=>busy=false);}}
+  Future<void> save()async{setState(() { busy=true; error=null; });try{await createProfile(widget.user,username.text,display.text);}catch(e){if(mounted)setState(()=>error=errorText(e));}finally{if(mounted)setState(()=>busy=false);}}
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Complete your profile')),body:ListView(padding:const EdgeInsets.all(22),children:[
     TextField(controller:display,decoration:const InputDecoration(labelText:'Display name')),const SizedBox(height:12),
     TextField(controller:username,decoration:const InputDecoration(labelText:'Username',prefixText:'@')),if(error!=null)Text(error!,style:const TextStyle(color:Colors.redAccent)),
@@ -209,8 +209,8 @@ class ChatsPage extends StatelessWidget{
         final docs=s.data!.docs;
         if(docs.isEmpty)return EmptyState(icon:Icons.forum_outlined,title:'Your conversations start here',subtitle:'Find someone by username and say hello.',action:FilledButton.icon(onPressed:onAdd,icon:const Icon(Icons.person_add),label:const Text('Find a contact')));
         return ListView.separated(padding:const EdgeInsets.fromLTRB(12,10,12,90),itemCount:docs.length,separatorBuilder:(_,__)=>const SizedBox(height:6),itemBuilder:(c,i){
-          final doc=docs[i],d=doc.data();final members=List<String>.from(d['members']??[]);final other=members.firstWhere((x)=>x!=uid,orElse:()=>'');final names=Map<String,dynamic>.from(d['usernames']??{});final name=names[other] as String???'Contact';final time=d['lastMessageAt'];
-          return Card(child:ListTile(leading:CircleAvatar(backgroundColor:const Color(0xFF173B55),child:Text(name.isEmpty?'?':name[0].toUpperCase(),style:const TextStyle(color:cyan))),title:Text('@'+name,style:const TextStyle(fontWeight:FontWeight.bold)),subtitle:Text(d['lastMessage'] as String???'Start a conversation',maxLines:1,overflow:TextOverflow.ellipsis),trailing:Text(time is Timestamp?DateFormat('HH:mm').format(time.toDate()):'',style:Theme.of(c).textTheme.labelSmall),onTap:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>ChatPage(chatId:doc.id,otherUid:other,username:name))));
+          final doc=docs[i],d=doc.data();final members=List<String>.from(d['members']??[]);final other=members.firstWhere((x)=>x!=uid,orElse:()=>'');final names=Map<String,dynamic>.from(d['usernames']??{});final name=names[other] as String? ?? 'Contact';final time=d['lastMessageAt'];
+          return Card(child:ListTile(leading:CircleAvatar(backgroundColor:const Color(0xFF173B55),child:Text(name.isEmpty?'?':name[0].toUpperCase(),style:const TextStyle(color:cyan))),title:Text('@'+name,style:const TextStyle(fontWeight:FontWeight.bold)),subtitle:Text(d['lastMessage'] as String? ?? 'Start a conversation',maxLines:1,overflow:TextOverflow.ellipsis),trailing:Text(time is Timestamp?DateFormat('HH:mm').format(time.toDate()):'',style:Theme.of(c).textTheme.labelSmall),onTap:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>ChatPage(chatId:doc.id,otherUid:other,username:name))));
         });
       }));
   }
@@ -223,10 +223,10 @@ class _FindContactDialogState extends State<FindContactDialog>{
   Future<void> search()async{
     final name=cleanUsername(controller.text);
     if(!validUsername(name)){setState(()=>message='Enter a valid username (3–24 characters).');return;}
-    setState(()=>{busy=true,message=null,profile=null,notFound=false});
+    setState(() { busy=true; message=null; profile=null; notFound=false; });
     try{
       final result=await db.collection('users').where('username',isEqualTo:name).limit(1).get();
-      if(result.docs.isEmpty){setState(()=>{notFound=true,message='User not found'});}
+      if(result.docs.isEmpty){setState(() { notFound=true; message='User not found'; });}
       else if(result.docs.first.id==auth.currentUser!.uid){setState(()=>message='That is your own username.');}
       else{setState(()=>profile={...result.docs.first.data(),'uid':result.docs.first.id});}
     }catch(e){setState(()=>message=errorText(e));}
@@ -267,7 +267,7 @@ class _ChatPageState extends State<ChatPage>{
   final composer=TextEditingController();bool sending=false;String? sendError;
   @override void dispose(){composer.dispose();super.dispose();}
   Future<void> send()async{
-    final text=composer.text.trim();if(text.isEmpty||sending)return;composer.clear();setState(()=>{sending=true,sendError=null});
+    final text=composer.text.trim();if(text.isEmpty||sending)return;composer.clear();setState(() { sending=true; sendError=null; });
     final uid=auth.currentUser!.uid,id=uuid.v4();final chat=db.collection('chats').doc(widget.chatId);final msg=chat.collection('messages').doc(id);Object? failure;
     for(var attempt=0;attempt<5;attempt++){
       try{
@@ -277,7 +277,7 @@ class _ChatPageState extends State<ChatPage>{
         await batch.commit();failure=null;break;
       }catch(e){failure=e;if(attempt<4)await Future<void>.delayed(Duration(milliseconds:400*(1<<attempt)));}
     }
-    if(mounted)setState(()=>{sending=false,sendError:failure==null?null:errorText(failure!),if(failure!=null)composer.text=text});
+    if(mounted)setState(() { sending=false; sendError=failure==null?null:errorText(failure!); if(failure!=null){composer.text=text; composer.selection=TextSelection.collapsed(offset:text.length);} });
   }
   @override Widget build(BuildContext context){
     final uid=auth.currentUser!.uid;final stream=db.collection('chats').doc(widget.chatId).collection('messages').orderBy('createdAt',descending:true).snapshots();
@@ -311,7 +311,7 @@ class _MomentsPageState extends State<MomentsPage>{
   final text=TextEditingController();bool posting=false;String? error;
   @override void dispose(){text.dispose();super.dispose();}
   Future<void> post()async{
-    final value=text.text.trim();if(value.isEmpty||posting)return;setState(()=>{posting=true,error=null});
+    final value=text.text.trim();if(value.isEmpty||posting)return;setState(() { posting=true; error=null; });
     try{final uid=auth.currentUser!.uid;final user=await db.collection('users').doc(uid).get();await db.collection('moments').add({'userId':uid,'username':user.data()?['username']??'user','text':value,'type':'text','createdAt':FieldValue.serverTimestamp(),'likes':<String>[]});text.clear();}
     catch(e){if(mounted)setState(()=>error=errorText(e));}finally{if(mounted)setState(()=>posting=false);}
   }
@@ -373,8 +373,20 @@ class _SettingsPageState extends State<SettingsPage>{
     final uid=auth.currentUser!.uid,name=cleanUsername(username.text);if(!validUsername(name)){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter a valid username.')));return;}
     setState(()=>saving=true);
     try{final newRef=db.collection('usernames').doc(name);await db.runTransaction((tx)async{
-      final current=await tx.get(userRef);final old=current.data()?['username']??'';
-      if(old!=name){final taken=await tx.get(newRef);if(taken.exists&&taken.data()?['uid']!=uid)throw StateError('That username is already taken.');tx.set(newRef,{'uid':uid,'username':name,'createdAt':FieldValue.serverTimestamp()});if(old.toString().isNotEmpty){final oldRef=db.collection('usernames').doc(old);final oldDoc=await tx.get(oldRef);if(oldDoc.exists&&oldDoc.data()?['uid']==uid)tx.delete(oldRef);}}
+      final current=await tx.get(userRef);
+      final old=current.data()?['username']??'';
+      DocumentSnapshot<Map<String,dynamic>>? oldDoc;
+      DocumentReference<Map<String,dynamic>>? oldRef;
+      if(old.toString().isNotEmpty && old!=name){
+        oldRef=db.collection('usernames').doc(old.toString());
+        oldDoc=await tx.get(oldRef);
+      }
+      if(old!=name){
+        final taken=await tx.get(newRef);
+        if(taken.exists&&taken.data()?['uid']!=uid)throw StateError('That username is already taken.');
+        tx.set(newRef,{'uid':uid,'username':name,'createdAt':FieldValue.serverTimestamp()});
+        if(oldDoc!=null&&oldDoc.exists&&oldDoc.data()?['uid']==uid)tx.delete(oldRef!);
+      }
       tx.update(userRef,{'username':name,'displayName':display.text.trim(),'bio':bio.text.trim(),'photoUrl':photo});
     });if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Profile changes saved.')));}
     catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(errorText(e))));}
