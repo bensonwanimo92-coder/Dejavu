@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -224,10 +225,30 @@ class ChatsPage extends StatelessWidget{
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              trailing: Text(
-                time is Timestamp ? DateFormat('HH:mm').format(time.toDate()) : '',
-                style: Theme.of(c).textTheme.labelSmall,
-              ),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+                  stream: doc.reference.collection('messages')
+                      .where('isRead', isEqualTo: false).snapshots(),
+                  builder: (context, unread) {
+                    final hasUnread = unread.hasData && unread.data!.docs.any(
+                      (m) => m.data()['senderId'] != uid,
+                    );
+                    return hasUnread
+                        ? Container(
+                            width: 9, height: 9,
+                            margin: const EdgeInsets.only(right: 9),
+                            decoration: const BoxDecoration(
+                              color: cyan, shape: BoxShape.circle,
+                            ),
+                          )
+                        : const SizedBox.shrink();
+                  },
+                ),
+                Text(
+                  time is Timestamp ? DateFormat('HH:mm').format(time.toDate()) : '',
+                  style: Theme.of(c).textTheme.labelSmall,
+                ),
+              ]),
               onTap: () => Navigator.push(
                 c,
                 MaterialPageRoute(
@@ -294,7 +315,26 @@ class ChatPage extends StatefulWidget{
 }
 class _ChatPageState extends State<ChatPage>{
   final composer=TextEditingController();bool sending=false;String? sendError;
-  @override void dispose(){composer.dispose();super.dispose();}
+  StreamSubscription<QuerySnapshot<Map<String,dynamic>>>? messageSub;
+  @override void initState() {
+    super.initState();
+    messageSub = db.collection('chats').doc(widget.chatId)
+        .collection('messages').snapshots().listen((snapshot) async {
+      final uid = auth.currentUser?.uid;
+      if (uid == null) return;
+      final unread = snapshot.docs.where((doc) {
+        final data = doc.data();
+        return data['senderId'] != uid && data['isRead'] == false;
+      }).toList();
+      if (unread.isEmpty) return;
+      final batch = db.batch();
+      for (final doc in unread) {
+        batch.update(doc.reference, {'isRead': true});
+      }
+      try { await batch.commit(); } catch (_) { /* retry on next snapshot */ }
+    });
+  }
+  @override void dispose(){messageSub?.cancel();composer.dispose();super.dispose();}
   Future<void> send()async{
     final text=composer.text.trim();if(text.isEmpty||sending)return;composer.clear();setState(() { sending=true; sendError=null; });
     final uid=auth.currentUser!.uid,id=uuid.v4();final chat=db.collection('chats').doc(widget.chatId);final msg=chat.collection('messages').doc(id);Object? failure;
@@ -433,6 +473,15 @@ class _SettingsPageState extends State<SettingsPage>{
   @override Widget build(BuildContext context){
     if(!loaded)return const Center(child:CircularProgressIndicator(color:cyan));
     return ListView(padding:const EdgeInsets.fromLTRB(12,8,12,28),children:[
+      SizedBox(width:double.infinity,child:FilledButton.icon(
+        onPressed:()=>showDialog<void>(context:context,builder:(c)=>AlertDialog(
+          title:const Text('De~javu Pro'),
+          content:const Text('Pro coming soon'),
+          actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('Close'))],
+        )),
+        icon:const Icon(Icons.workspace_premium_outlined),
+        label:const Text('Go Pro'),
+      )),
       Card(child:Padding(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         const Text('Profile',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
         Center(child:Column(children:[Avatar(path:photo,radius:40),TextButton.icon(onPressed:pickPhoto,icon:const Icon(Icons.photo_camera_outlined),label:const Text('Change Profile Picture'))])),
@@ -456,7 +505,6 @@ class _SettingsPageState extends State<SettingsPage>{
         ListTile(leading:const Icon(Icons.delete_forever,color:Colors.redAccent),title:const Text('Delete Account',style:TextStyle(color:Colors.redAccent)),onTap:deleteAccount),
       ])),
       const Card(child:Column(children:[ListTile(title:Text('About',style:TextStyle(fontWeight:FontWeight.bold))),ListTile(leading:Icon(Icons.info_outline),title:Text('De~javu'),subtitle:Text('Version 1.0.0 · Made with ♥'))])),
-      OutlinedButton.icon(onPressed:()=>showDialog<void>(context:context,builder:(c)=>AlertDialog(title:const Text('De~javu Pro'),content:const Text('Pro coming soon'),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('Close'))])),icon:const Icon(Icons.workspace_premium_outlined),label:const Text('Go Pro')),
       TextButton.icon(onPressed:()=>auth.signOut(),icon:const Icon(Icons.logout),label:const Text('Logout')),
     ]);
   }
