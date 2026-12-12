@@ -115,8 +115,20 @@ class _LoginPageState extends State<LoginPage> {
         if(created==null) throw StateError('Account creation failed.');
         await createProfile(created,username.text,display.text.isEmpty?email.text.split('@').first:display.text);
       } else {
-        await auth.signInWithEmailAndPassword(email:email.text.trim(),password:password.text);
+        // Never leave an existing user trapped on an endless "Please wait".
+        // A timeout gives the user control again if the network/Auth request stalls.
+        await auth.signInWithEmailAndPassword(
+          email: email.text.trim(),
+          password: password.text,
+        ).timeout(
+          const Duration(seconds: 25),
+          onTimeout: () => throw TimeoutException(
+            'Sign-in is taking too long. Check your internet connection and try again.',
+          ),
+        );
       }
+    } on TimeoutException catch (e) {
+      if (mounted) setState(() => error = e.message);
     } catch(e) {
       if(created!=null){try{await created.delete();}catch(_){}}
       if(mounted)setState(()=>error=errorText(e));
