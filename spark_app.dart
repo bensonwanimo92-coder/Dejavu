@@ -1,0 +1,432 @@
+import 'dart:io';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
+import 'package:uuid/uuid.dart';
+
+const cyan = Color(0xFF4DD0E1);
+const navy = Color(0xFF0A1A2F);
+final db = FirebaseFirestore.instance;
+final auth = FirebaseAuth.instance;
+const uuid = Uuid();
+
+String cleanUsername(String s) => s.trim().replaceFirst(RegExp(r'^@'), '').toLowerCase();
+bool validUsername(String s) => RegExp(r'^[a-z0-9_]{3,24}$').hasMatch(s);
+String errorText(Object e) {
+  if (e is FirebaseAuthException) {
+    if (e.code == 'email-already-in-use') return 'An account already exists for this email.';
+    if (e.code == 'invalid-email') return 'Enter a valid email address.';
+    if (e.code == 'weak-password') return 'Password must contain at least 6 characters.';
+    if (['user-not-found','wrong-password','invalid-credential'].contains(e.code)) return 'Email or password is incorrect.';
+    if (e.code == 'network-request-failed') return 'Network unavailable. Check your connection.';
+  }
+  if (e is FirebaseException) {
+    if (e.code == 'permission-denied') return 'Permission denied. Publish the supplied Firestore rules.';
+    if (e.code == 'unavailable') return 'Firebase is temporarily unavailable. Try again when online.';
+    return e.message ?? e.code;
+  }
+  return e.toString().replaceFirst('Bad state: ', '');
+}
+
+Future<void> createProfile(User user, String username, String displayName) async {
+  final name = cleanUsername(username);
+  final display = displayName.trim();
+  if (!validUsername(name)) throw StateError('Username must be 3–24 lowercase letters, numbers or underscores.');
+  if (display.isEmpty || display.length > 60) throw StateError('Enter a display name (maximum 60 characters).');
+  if (['admin','support','system','dejavu'].contains(name)) throw StateError('That username is reserved.');
+  final nameRef = db.collection('usernames').doc(name);
+  final userRef = db.collection('users').doc(user.uid);
+  await db.runTransaction((tx) async {
+    final reserved = await tx.get(nameRef);
+    if (reserved.exists && reserved.data()?['uid'] != user.uid) throw StateError('That username is already taken.');
+    final old = await tx.get(userRef);
+    if (old.exists) {
+      if (old.data()?['username'] == name) return;
+      throw StateError('This account already has a profile. Sign in instead.');
+    }
+    tx.set(nameRef, {'uid':user.uid,'username':name,'createdAt':FieldValue.serverTimestamp()});
+    tx.set(userRef, {
+      'uid':user.uid,'username':name,'displayName':display,'bio':'',
+      'email':user.email ?? '', 'photoUrl':'','createdAt':FieldValue.serverTimestamp(),
+    });
+  });
+}
+
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
+  @override Widget build(BuildContext context) => StreamBuilder<User?>(
+    stream: auth.authStateChanges(),
+    builder: (context, a) {
+      if (a.connectionState == ConnectionState.waiting) return const LoadingPage();
+      final user = a.data;
+      if (user == null) return const LoginPage();
+      return StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
+        stream: db.collection('users').doc(user.uid).snapshots(),
+        builder: (context, p) {
+          if (p.hasError) return ErrorPage(message:errorText(p.error!));
+          if (!p.hasData) return const LoadingPage();
+          return p.data!.exists ? const MainPage() : SetupPage(user:user);
+        },
+      );
+    },
+  );
+}
+
+class LoadingPage extends StatelessWidget {
+  const LoadingPage({super.key});
+  @override Widget build(BuildContext context) => const Scaffold(body:Center(child:CircularProgressIndicator(color:cyan)));
+}
+class ErrorPage extends StatelessWidget {
+  const ErrorPage({super.key,required this.message});
+  final String message;
+  @override Widget build(BuildContext context) => Scaffold(body:Center(child:Padding(
+    padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
+      const Icon(Icons.cloud_off,color:cyan,size:48),const SizedBox(height:14),
+      const Text('De~javu could not load your data',style:TextStyle(fontSize:20,fontWeight:FontWeight.bold)),
+      const SizedBox(height:8),Text(message,textAlign:TextAlign.center),
+      const SizedBox(height:18),FilledButton(onPressed:()=>auth.signOut(),child:const Text('Sign out')),
+    ]),
+  )));
+}
+
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
+  @override State<LoginPage> createState()=>_LoginPageState();
+}
+class _LoginPageState extends State<LoginPage> {
+  final email=TextEditingController(), password=TextEditingController(), username=TextEditingController(), display=TextEditingController();
+  bool register=false,busy=false,hide=true; String? error;
+  @override void dispose(){email.dispose();password.dispose();username.dispose();display.dispose();super.dispose();}
+  Future<void> submit() async {
+    setState(()=>{busy=true,error=null});
+    User? created;
+    try {
+      if(email.text.trim().isEmpty || password.text.length<6) throw StateError('Enter a valid email and a password of at least 6 characters.');
+      if(register){
+        created=(await auth.createUserWithEmailAndPassword(email:email.text.trim(),password:password.text)).user;
+        if(created==null) throw StateError('Account creation failed.');
+        await createProfile(created!,username.text,display.text.isEmpty?email.text.split('@').first:display.text);
+      } else {
+        await auth.signInWithEmailAndPassword(email:email.text.trim(),password:password.text);
+      }
+    } catch(e) {
+      if(created!=null){try{await created!.delete();}catch(_){}}
+      if(mounted)setState(()=>error=errorText(e));
+    } finally {if(mounted)setState(()=>busy=false);}
+  }
+  Future<void> reset() async {
+    if(email.text.trim().isEmpty){setState(()=>error='Enter your email first.');return;}
+    try{await auth.sendPasswordResetEmail(email:email.text.trim());if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Password reset email sent.')));}
+    catch(e){if(mounted)setState(()=>error=errorText(e));}
+  }
+  @override Widget build(BuildContext context)=>Scaffold(body:SafeArea(child:Center(child:SingleChildScrollView(
+    padding:const EdgeInsets.all(24),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:460),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      const Icon(Icons.bolt_rounded,color:cyan,size:64),const SizedBox(height:12),
+      const Text('De~javu',textAlign:TextAlign.center,style:TextStyle(fontSize:34,fontWeight:FontWeight.w800)),
+      const Text('Conversations that bring us closer.',textAlign:TextAlign.center),const SizedBox(height:28),
+      if(register)...[
+        TextField(controller:display,decoration:const InputDecoration(labelText:'Display name')),
+        const SizedBox(height:10),
+        TextField(controller:username,autocorrect:false,decoration:const InputDecoration(labelText:'Username',prefixText:'@',helperText:'3–24 lowercase letters, numbers or underscores')),
+        const SizedBox(height:10),
+      ],
+      TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Email',prefixIcon:Icon(Icons.email_outlined))),
+      const SizedBox(height:10),
+      TextField(controller:password,obscureText:hide,decoration:InputDecoration(labelText:'Password',prefixIcon:const Icon(Icons.lock_outline),suffixIcon:IconButton(onPressed:()=>setState(()=>hide=!hide),icon:Icon(hide?Icons.visibility:Icons.visibility_off)))),
+      if(error!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(error!,style:const TextStyle(color:Colors.redAccent))),
+      const SizedBox(height:18),
+      FilledButton(onPressed:busy?null:submit,child:Text(busy?'Please wait…':register?'Create account':'Sign in')),
+      if(!register)TextButton(onPressed:reset,child:const Text('Forgot password?')),
+      TextButton(onPressed:busy?null:()=>setState(()=>{register=!register,error=null}),child:Text(register?'Already have an account? Sign in':'New here? Create an account')),
+    ])),
+  ))));
+}
+
+class SetupPage extends StatefulWidget {
+  const SetupPage({super.key,required this.user}); final User user;
+  @override State<SetupPage> createState()=>_SetupPageState();
+}
+class _SetupPageState extends State<SetupPage>{
+  final username=TextEditingController(),display=TextEditingController();bool busy=false;String? error;
+  @override void initState(){super.initState();display.text=widget.user.email?.split('@').first??'';}
+  @override void dispose(){username.dispose();display.dispose();super.dispose();}
+  Future<void> save()async{setState(()=>{busy=true,error=null});try{await createProfile(widget.user,username.text,display.text);}catch(e){if(mounted)setState(()=>error=errorText(e));}finally{if(mounted)setState(()=>busy=false);}}
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Complete your profile')),body:ListView(padding:const EdgeInsets.all(22),children:[
+    TextField(controller:display,decoration:const InputDecoration(labelText:'Display name')),const SizedBox(height:12),
+    TextField(controller:username,decoration:const InputDecoration(labelText:'Username',prefixText:'@')),if(error!=null)Text(error!,style:const TextStyle(color:Colors.redAccent)),
+    const SizedBox(height:18),FilledButton(onPressed:busy?null:save,child:Text(busy?'Saving…':'Save profile')),
+  ]));
+}
+
+class MainPage extends StatefulWidget {const MainPage({super.key});@override State<MainPage> createState()=>_MainPageState();}
+class _MainPageState extends State<MainPage>{
+  int tab=0;
+  Future<void> findContact()async{
+    final result=await showDialog<Map<String,dynamic>>(context:context,builder:(_)=>const FindContactDialog());
+    if(result==null||!mounted)return;
+    try{
+      final id=await createOrGetChat(result);
+      if(!mounted)return;
+      Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatPage(chatId:id,otherUid:result['uid'],username:result['username'])));
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(errorText(e))));}
+  }
+  @override Widget build(BuildContext context){
+    final pages=[ChatsPage(onAdd:findContact),const MomentsPage(),const CallsPage(),const SettingsPage()];
+    return Scaffold(
+      appBar:AppBar(title:const Row(children:[Icon(Icons.bolt,color:cyan),SizedBox(width:7),Text('De~javu',style:TextStyle(fontWeight:FontWeight.bold))]),
+        actions:[
+          IconButton(onPressed:findContact,icon:const Icon(Icons.search),tooltip:'Find contact'),
+          IconButton(onPressed:findContact,icon:const Icon(Icons.add),tooltip:'Add contact'),
+          StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream:db.collection('users').doc(auth.currentUser!.uid).snapshots(),builder:(c,s)=>IconButton(onPressed:()=>setState(()=>tab=3),icon:Avatar(path:s.data?.data()?['photoUrl']??'',radius:15))),
+        ]),
+      body:IndexedStack(index:tab,children:pages),
+      bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const[
+        NavigationDestination(icon:Icon(Icons.chat_bubble_outline),selectedIcon:Icon(Icons.chat_bubble),label:'Chats'),
+        NavigationDestination(icon:Icon(Icons.auto_awesome_outlined),selectedIcon:Icon(Icons.auto_awesome),label:'Moments'),
+        NavigationDestination(icon:Icon(Icons.call_outlined),selectedIcon:Icon(Icons.call),label:'Calls'),
+        NavigationDestination(icon:Icon(Icons.settings_outlined),selectedIcon:Icon(Icons.settings),label:'Settings'),
+      ]),
+    );
+  }
+}
+
+class Avatar extends StatelessWidget{
+  const Avatar({super.key,required this.path,this.radius=22});final String path;final double radius;
+  @override Widget build(BuildContext context){final ok=path.isNotEmpty&&File(path).existsSync();return CircleAvatar(radius:radius,backgroundColor:const Color(0xFF173B55),backgroundImage:ok?FileImage(File(path)):null,child:ok?null:Icon(Icons.person,color:cyan,size:radius*1.2));}
+}
+
+class ChatsPage extends StatelessWidget{
+  const ChatsPage({super.key,required this.onAdd});final VoidCallback onAdd;
+  @override Widget build(BuildContext context){
+    final uid=auth.currentUser!.uid;
+    final stream=db.collection('chats').where('members',arrayContains:uid).orderBy('lastMessageAt',descending:true).snapshots();
+    return Scaffold(floatingActionButton:FloatingActionButton.extended(onPressed:onAdd,backgroundColor:cyan,foregroundColor:navy,icon:const Icon(Icons.person_add_alt_1),label:const Text('Add Contact')),
+      body:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:stream,builder:(c,s){
+        if(s.hasError)return InlineError(message:errorText(s.error!));
+        if(!s.hasData)return const Center(child:CircularProgressIndicator(color:cyan));
+        final docs=s.data!.docs;
+        if(docs.isEmpty)return EmptyState(icon:Icons.forum_outlined,title:'Your conversations start here',subtitle:'Find someone by username and say hello.',action:FilledButton.icon(onPressed:onAdd,icon:const Icon(Icons.person_add),label:const Text('Find a contact')));
+        return ListView.separated(padding:const EdgeInsets.fromLTRB(12,10,12,90),itemCount:docs.length,separatorBuilder:(_,__)=>const SizedBox(height:6),itemBuilder:(c,i){
+          final doc=docs[i],d=doc.data();final members=List<String>.from(d['members']??[]);final other=members.firstWhere((x)=>x!=uid,orElse:()=>'');final names=Map<String,dynamic>.from(d['usernames']??{});final name=names[other] as String???'Contact';final time=d['lastMessageAt'];
+          return Card(child:ListTile(leading:CircleAvatar(backgroundColor:const Color(0xFF173B55),child:Text(name.isEmpty?'?':name[0].toUpperCase(),style:const TextStyle(color:cyan))),title:Text('@'+name,style:const TextStyle(fontWeight:FontWeight.bold)),subtitle:Text(d['lastMessage'] as String???'Start a conversation',maxLines:1,overflow:TextOverflow.ellipsis),trailing:Text(time is Timestamp?DateFormat('HH:mm').format(time.toDate()):'',style:Theme.of(c).textTheme.labelSmall),onTap:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>ChatPage(chatId:doc.id,otherUid:other,username:name))));
+        });
+      }));
+  }
+}
+
+class FindContactDialog extends StatefulWidget{const FindContactDialog({super.key});@override State<FindContactDialog> createState()=>_FindContactDialogState();}
+class _FindContactDialogState extends State<FindContactDialog>{
+  final controller=TextEditingController();bool busy=false,notFound=false;String? message;Map<String,dynamic>? profile;
+  @override void dispose(){controller.dispose();super.dispose();}
+  Future<void> search()async{
+    final name=cleanUsername(controller.text);
+    if(!validUsername(name)){setState(()=>message='Enter a valid username (3–24 characters).');return;}
+    setState(()=>{busy=true,message=null,profile=null,notFound=false});
+    try{
+      final result=await db.collection('users').where('username',isEqualTo:name).limit(1).get();
+      if(result.docs.isEmpty){setState(()=>{notFound=true,message='User not found'});}
+      else if(result.docs.first.id==auth.currentUser!.uid){setState(()=>message='That is your own username.');}
+      else{setState(()=>profile={...result.docs.first.data(),'uid':result.docs.first.id});}
+    }catch(e){setState(()=>message=errorText(e));}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+  @override Widget build(BuildContext context)=>AlertDialog(title:const Text('Add Contact'),content:SizedBox(width:380,child:Column(mainAxisSize:MainAxisSize.min,children:[
+    const Text('Enter the username of the person you want to add to De~javu.'),
+    const SizedBox(height:12),TextField(controller:controller,autofocus:true,decoration:const InputDecoration(labelText:'Username',prefixText:'@'),onSubmitted:(_)=>search()),
+    if(busy)const Padding(padding:EdgeInsets.only(top:12),child:LinearProgressIndicator(color:cyan)),
+    if(message!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(message!,style:TextStyle(color:notFound?Colors.orangeAccent:Colors.redAccent))),
+    if(profile!=null)Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.person)),title:Text(profile!['displayName']??profile!['username']),subtitle:Text('@'+profile!['username']))),
+  ])),actions:[
+    TextButton(onPressed:busy?null:()=>Navigator.pop(context),child:const Text('Cancel')),
+    TextButton(onPressed:busy?null:search,child:const Text('Search')),
+    FilledButton(onPressed:profile==null?null:()=>Navigator.pop(context,profile),child:const Text('Add')),
+  ]);
+}
+
+Future<String> createOrGetChat(Map<String,dynamic> other)async{
+  final me=auth.currentUser!,otherUid=other['uid'] as String;
+  if(me.uid==otherUid)throw StateError('You cannot chat with yourself.');
+  final my=await db.collection('users').doc(me.uid).get();final myName=my.data()?['username']??'';
+  final members=[me.uid,otherUid]..sort();final id=members.join('_');final ref=db.collection('chats').doc(id);
+  await db.runTransaction((tx)async{
+    final existing=await tx.get(ref);
+    if(existing.exists){final saved=List<String>.from(existing.data()?['members']??[]);if(saved.length!=2||!saved.contains(me.uid)||!saved.contains(otherUid))throw StateError('Invalid chat membership.');}
+    else{tx.set(ref,{'members':members,'usernames':{me.uid:myName,otherUid:other['username']},'lastMessage':'','lastMessageAt':FieldValue.serverTimestamp(),'createdAt':FieldValue.serverTimestamp()});}
+  });
+  return id;
+}
+
+class ChatPage extends StatefulWidget{
+  const ChatPage({super.key,required this.chatId,required this.otherUid,required this.username});
+  final String chatId,otherUid,username;
+  @override State<ChatPage> createState()=>_ChatPageState();
+}
+class _ChatPageState extends State<ChatPage>{
+  final composer=TextEditingController();bool sending=false;String? sendError;
+  @override void dispose(){composer.dispose();super.dispose();}
+  Future<void> send()async{
+    final text=composer.text.trim();if(text.isEmpty||sending)return;composer.clear();setState(()=>{sending=true,sendError=null});
+    final uid=auth.currentUser!.uid,id=uuid.v4();final chat=db.collection('chats').doc(widget.chatId);final msg=chat.collection('messages').doc(id);Object? failure;
+    for(var attempt=0;attempt<5;attempt++){
+      try{
+        final batch=db.batch();
+        batch.set(msg,{'senderId':uid,'text':text,'originalText':text,'createdAt':FieldValue.serverTimestamp(),'isRead':false});
+        batch.update(chat,{'lastMessage':text,'lastMessageAt':FieldValue.serverTimestamp()});
+        await batch.commit();failure=null;break;
+      }catch(e){failure=e;if(attempt<4)await Future<void>.delayed(Duration(milliseconds:400*(1<<attempt)));}
+    }
+    if(mounted)setState(()=>{sending=false,sendError:failure==null?null:errorText(failure!),if(failure!=null)composer.text=text});
+  }
+  @override Widget build(BuildContext context){
+    final uid=auth.currentUser!.uid;final stream=db.collection('chats').doc(widget.chatId).collection('messages').orderBy('createdAt',descending:true).snapshots();
+    return Scaffold(appBar:AppBar(title:Text('@'+widget.username),actions:[
+      IconButton(onPressed:()=>ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Calls coming soon'))),icon:const Icon(Icons.call_outlined)),
+      IconButton(onPressed:()=>ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Calls coming soon'))),icon:const Icon(Icons.videocam_outlined)),
+    ]),body:Column(children:[
+      if(sendError!=null)MaterialBanner(content:Text('Message not sent: '+sendError!),leading:const Icon(Icons.sync_problem),actions:[TextButton(onPressed:()=>setState(()=>sendError=null),child:const Text('Dismiss')),TextButton(onPressed:send,child:const Text('Retry'))]),
+      Expanded(child:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:stream,builder:(c,s){
+        if(s.hasError)return InlineError(message:errorText(s.error!));if(!s.hasData)return const Center(child:CircularProgressIndicator(color:cyan));final docs=s.data!.docs;
+        if(docs.isEmpty)return const EmptyState(icon:Icons.waving_hand_outlined,title:'No messages yet. Say hi',subtitle:'Your conversation is ready when you are.');
+        return ListView.builder(reverse:true,padding:const EdgeInsets.all(12),itemCount:docs.length,itemBuilder:(c,i){
+          final d=docs[i].data(),mine=d['senderId']==uid,stamp=d['createdAt'];final time=stamp is Timestamp?DateFormat('HH:mm').format(stamp.toDate()):'';
+          return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,child:Container(
+            constraints:BoxConstraints(maxWidth:MediaQuery.sizeOf(c).width*.78),margin:const EdgeInsets.symmetric(vertical:4),padding:const EdgeInsets.symmetric(horizontal:14,vertical:10),
+            decoration:BoxDecoration(color:mine?cyan:Colors.white12,borderRadius:BorderRadius.circular(18)),
+            child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[Text(d['text']??'',style:TextStyle(color:mine?navy:Colors.white,fontSize:15)),if(time.isNotEmpty)Text(time,style:TextStyle(fontSize:10,color:mine?navy.withOpacity(.65):Colors.white54))]),
+          ));
+        });
+      })),
+      SafeArea(top:false,child:Padding(padding:const EdgeInsets.fromLTRB(10,7,10,10),child:Row(children:[
+        Expanded(child:TextField(controller:composer,minLines:1,maxLines:5,decoration:const InputDecoration(hintText:'Message…'))),
+        const SizedBox(width:8),IconButton.filled(onPressed:sending?null:send,style:IconButton.styleFrom(backgroundColor:cyan,foregroundColor:navy),icon:sending?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:navy)):const Icon(Icons.send)),
+      ]))),
+    ]));
+  }
+}
+
+class MomentsPage extends StatefulWidget{const MomentsPage({super.key});@override State<MomentsPage> createState()=>_MomentsPageState();}
+class _MomentsPageState extends State<MomentsPage>{
+  final text=TextEditingController();bool posting=false;String? error;
+  @override void dispose(){text.dispose();super.dispose();}
+  Future<void> post()async{
+    final value=text.text.trim();if(value.isEmpty||posting)return;setState(()=>{posting=true,error=null});
+    try{final uid=auth.currentUser!.uid;final user=await db.collection('users').doc(uid).get();await db.collection('moments').add({'userId':uid,'username':user.data()?['username']??'user','text':value,'type':'text','createdAt':FieldValue.serverTimestamp(),'likes':<String>[]});text.clear();}
+    catch(e){if(mounted)setState(()=>error=errorText(e));}finally{if(mounted)setState(()=>posting=false);}
+  }
+  @override Widget build(BuildContext context){
+    final uid=auth.currentUser!.uid;
+    return Column(children:[
+      Padding(padding:const EdgeInsets.all(12),child:Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
+        TextField(controller:text,minLines:2,maxLines:4,maxLength:500,decoration:const InputDecoration(border:InputBorder.none,hintText:'Share what is happening…')),
+        Row(children:[if(error!=null)Expanded(child:Text(error!,style:const TextStyle(color:Colors.redAccent))),const Spacer(),FilledButton(onPressed:posting?null:post,child:Text(posting?'Posting…':'Post'))]),
+      ])))),
+      Expanded(child:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('moments').orderBy('createdAt',descending:true).snapshots(),builder:(c,s){
+        if(s.hasError)return InlineError(message:errorText(s.error!));if(!s.hasData)return const Center(child:CircularProgressIndicator(color:cyan));final docs=s.data!.docs;
+        if(docs.isEmpty)return const EmptyState(icon:Icons.auto_awesome_outlined,title:'No moments yet',subtitle:'Be the first to share something.');
+        return ListView.builder(padding:const EdgeInsets.fromLTRB(12,0,12,16),itemCount:docs.length,itemBuilder:(c,i){
+          final doc=docs[i],d=doc.data(),likes=List<String>.from(d['likes']??[]),stamp=d['createdAt'];final when=stamp is Timestamp?DateFormat('d MMM · HH:mm').format(stamp.toDate()):'Just now';final liked=likes.contains(uid);
+          return Card(margin:const EdgeInsets.only(bottom:10),child:Padding(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Row(children:[const CircleAvatar(backgroundColor:Color(0xFF173B55),child:Icon(Icons.person,color:cyan)),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('@'+(d['username']??'user'),style:const TextStyle(fontWeight:FontWeight.bold)),Text(when,style:Theme.of(c).textTheme.labelSmall)]))]),
+            const SizedBox(height:14),Text(d['text']??'',style:const TextStyle(fontSize:16,height:1.4)),
+            Row(children:[IconButton(onPressed:()=>doc.reference.update({'likes':liked?FieldValue.arrayRemove([uid]):FieldValue.arrayUnion([uid])}),icon:Icon(liked?Icons.favorite:Icons.favorite_border,color:liked?Colors.pinkAccent:null)),Text(likes.length.toString())]),
+          ])));
+        });
+      })),
+    ]);
+  }
+}
+
+class CallsPage extends StatelessWidget{
+  const CallsPage({super.key});
+  void soon(BuildContext c)=>ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('Calls coming soon')));
+  @override Widget build(BuildContext context){
+    final calls=[('Amina','Incoming voice call','Today · 10:42',Icons.call_received),('Kevin','Outgoing video call','Yesterday · 18:20',Icons.videocam),('Brian','Missed voice call','Yesterday · 09:15',Icons.call_missed)];
+    return ListView(padding:const EdgeInsets.all(14),children:[
+      Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Text('Stay close, wherever you are',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+        const SizedBox(height:6),const Text('Voice and video calling are coming to De~javu.'),
+        const SizedBox(height:14),Row(children:[Expanded(child:FilledButton.icon(onPressed:()=>soon(context),icon:const Icon(Icons.call),label:const Text('Voice Call'))),const SizedBox(width:8),Expanded(child:OutlinedButton.icon(onPressed:()=>soon(context),icon:const Icon(Icons.videocam),label:const Text('Video Call')))]),
+      ]))),
+      const Padding(padding:EdgeInsets.fromLTRB(4,20,4,8),child:Text('Recent calls',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold))),
+      for(final call in calls)Card(child:ListTile(leading:CircleAvatar(backgroundColor:const Color(0xFF173B55),child:Icon(call.$4,color:cyan)),title:Text(call.$1),subtitle:Text(call.$2),trailing:Text(call.$3,style:Theme.of(context).textTheme.labelSmall),onTap:()=>soon(context))),
+    ]);
+  }
+}
+
+class SettingsPage extends StatefulWidget{const SettingsPage({super.key});@override State<SettingsPage> createState()=>_SettingsPageState();}
+class _SettingsPageState extends State<SettingsPage>{
+  final display=TextEditingController(),username=TextEditingController(),bio=TextEditingController();
+  String email='',photo='',audience='Everyone';bool loaded=false,saving=false,receipts=true,typing=true,translations=false;
+  DocumentReference<Map<String,dynamic>> get userRef=>db.collection('users').doc(auth.currentUser!.uid);
+  DocumentReference<Map<String,dynamic>> get prefsRef=>userRef.collection('settings').doc('preferences');
+  @override void initState(){super.initState();load();}
+  @override void dispose(){display.dispose();username.dispose();bio.dispose();super.dispose();}
+  Future<void> load()async{
+    try{final u=await userRef.get(),p=await prefsRef.get();final d=u.data()??{},v=p.data()??{};display.text=d['displayName']??'';username.text=d['username']??'';bio.text=d['bio']??'';email=d['email']??auth.currentUser?.email??'';photo=d['photoUrl']??'';receipts=v['readReceipts']??true;typing=v['typingIndicators']??true;translations=v['translations']??false;audience=v['momentsAudience']??'Everyone';}
+    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(errorText(e))));}
+    finally{if(mounted)setState(()=>loaded=true);}
+  }
+  Future<void> pickPhoto()async{try{final f=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:80,maxWidth:1200);if(f!=null)setState(()=>photo=f.path);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(errorText(e))));}}
+  Future<void> saveProfile()async{
+    final uid=auth.currentUser!.uid,name=cleanUsername(username.text);if(!validUsername(name)){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter a valid username.')));return;}
+    setState(()=>saving=true);
+    try{final newRef=db.collection('usernames').doc(name);await db.runTransaction((tx)async{
+      final current=await tx.get(userRef);final old=current.data()?['username']??'';
+      if(old!=name){final taken=await tx.get(newRef);if(taken.exists&&taken.data()?['uid']!=uid)throw StateError('That username is already taken.');tx.set(newRef,{'uid':uid,'username':name,'createdAt':FieldValue.serverTimestamp()});if(old.toString().isNotEmpty){final oldRef=db.collection('usernames').doc(old);final oldDoc=await tx.get(oldRef);if(oldDoc.exists&&oldDoc.data()?['uid']==uid)tx.delete(oldRef);}}
+      tx.update(userRef,{'username':name,'displayName':display.text.trim(),'bio':bio.text.trim(),'photoUrl':photo});
+    });if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Profile changes saved.')));}
+    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(errorText(e))));}
+    finally{if(mounted)setState(()=>saving=false);}
+  }
+  Future<void> savePrefs()async{try{await prefsRef.set({'readReceipts':receipts,'typingIndicators':typing,'momentsAudience':audience,'translations':translations,'updatedAt':FieldValue.serverTimestamp()},SetOptions(merge:true));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(errorText(e))));}}
+  Future<void> resetPassword()async{try{await auth.sendPasswordResetEmail(email:auth.currentUser!.email!);if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Password reset email sent.')));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(errorText(e))));}}
+  Future<void> deleteAccount()async{
+    final pass=TextEditingController();final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Delete Account'),content:TextField(controller:pass,obscureText:true,decoration:const InputDecoration(labelText:'Current password')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,pass.text.isNotEmpty),child:const Text('Delete'))]));
+    if(yes!=true){pass.dispose();return;}
+    try{final user=auth.currentUser!;await user.reauthenticateWithCredential(EmailAuthProvider.credential(email:user.email!,password:pass.text));final d=await userRef.get(),name=d.data()?['username']??'';final b=db.batch();b.delete(userRef);if(name.toString().isNotEmpty)b.delete(db.collection('usernames').doc(name));await b.commit();await user.delete();}
+    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(errorText(e))));}
+    finally{pass.dispose();}
+  }
+  @override Widget build(BuildContext context){
+    if(!loaded)return const Center(child:CircularProgressIndicator(color:cyan));
+    return ListView(padding:const EdgeInsets.fromLTRB(12,8,12,28),children:[
+      Card(child:Padding(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Text('Profile',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+        Center(child:Column(children:[Avatar(path:photo,radius:40),TextButton.icon(onPressed:pickPhoto,icon:const Icon(Icons.photo_camera_outlined),label:const Text('Change Profile Picture'))])),
+        TextField(controller:username,decoration:const InputDecoration(labelText:'Username',prefixText:'@')),const SizedBox(height:9),
+        TextField(controller:display,decoration:const InputDecoration(labelText:'Display name')),const SizedBox(height:9),
+        TextField(controller:bio,maxLength:160,maxLines:3,decoration:const InputDecoration(labelText:'Bio')),const SizedBox(height:9),
+        TextField(readOnly:true,controller:TextEditingController(text:email),decoration:const InputDecoration(labelText:'Email')),
+        const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(onPressed:saving?null:saveProfile,child:Text(saving?'Saving…':'Save Changes'))),
+      ]))),
+      Card(child:Column(children:[
+        const ListTile(title:Text('App Settings',style:TextStyle(fontWeight:FontWeight.bold))),
+        SwitchListTile(title:const Text('Read receipts'),value:receipts,onChanged:(v){setState(()=>receipts=v);savePrefs();}),
+        SwitchListTile(title:const Text('Typing indicators'),value:typing,onChanged:(v){setState(()=>typing=v);savePrefs();}),
+        ListTile(title:const Text('Moments audience'),trailing:DropdownButton<String>(value:audience,items:const ['Everyone','Contacts','Only Me'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null){setState(()=>audience=v);savePrefs();}})),
+        SwitchListTile(title:const Text('Translations'),subtitle:const Text('Preference saved; no translation provider is connected.'),value:translations,onChanged:(v){setState(()=>translations=v);savePrefs();}),
+      ])),
+      Card(child:Column(children:[
+        const ListTile(title:Text('Security',style:TextStyle(fontWeight:FontWeight.bold))),
+        const ListTile(leading:Icon(Icons.password),title:Text('Password'),subtitle:Text('••••••••')),
+        ListTile(leading:const Icon(Icons.lock_reset),title:const Text('Change Password'),onTap:resetPassword),
+        ListTile(leading:const Icon(Icons.delete_forever,color:Colors.redAccent),title:const Text('Delete Account',style:TextStyle(color:Colors.redAccent)),onTap:deleteAccount),
+      ])),
+      const Card(child:Column(children:[ListTile(title:Text('About',style:TextStyle(fontWeight:FontWeight.bold))),ListTile(leading:Icon(Icons.info_outline),title:Text('De~javu'),subtitle:Text('Version 1.0.0 · Made with ♥'))])),
+      OutlinedButton.icon(onPressed:()=>showDialog<void>(context:context,builder:(c)=>AlertDialog(title:const Text('De~javu Pro'),content:const Text('Pro coming soon'),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('Close'))])),icon:const Icon(Icons.workspace_premium_outlined),label:const Text('Go Pro')),
+      TextButton.icon(onPressed:()=>auth.signOut(),icon:const Icon(Icons.logout),label:const Text('Logout')),
+    ]);
+  }
+}
+
+class InlineError extends StatelessWidget{const InlineError({super.key,required this.message});final String message;@override Widget build(BuildContext c)=>Center(child:Padding(padding:const EdgeInsets.all(24),child:Text(message,textAlign:TextAlign.center)));}
+class EmptyState extends StatelessWidget{
+  const EmptyState({super.key,required this.icon,required this.title,required this.subtitle,this.action});
+  final IconData icon;final String title,subtitle;final Widget? action;
+  @override Widget build(BuildContext c)=>Center(child:Padding(padding:const EdgeInsets.all(26),child:Column(mainAxisSize:MainAxisSize.min,children:[
+    Icon(icon,color:cyan,size:52),const SizedBox(height:14),Text(title,textAlign:TextAlign.center,style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
+    const SizedBox(height:8),Text(subtitle,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70)),if(action!=null)...[const SizedBox(height:16),action!],
+  ])));
+}
