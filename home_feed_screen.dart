@@ -2,6 +2,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'dart:io';
+import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
+import '../services/media_storage_service.dart';
 
 const _purple = Color(0xFF673DE6);
 const _blue = Color(0xFF4778F5);
@@ -12,32 +16,118 @@ class HomeFeedScreen extends StatelessWidget {
   const HomeFeedScreen({super.key});
 
   Future<void> _createMoment(BuildContext context) async {
-    final controller = TextEditingController();
-    final text = await showDialog<String>(
+    final choice = await showModalBottomSheet<String>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Share a moment'),
-        content: TextField(controller: controller, maxLength: 500, maxLines: 4,
-          decoration: const InputDecoration(hintText: 'What is happening?')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(c, controller.text.trim()), child: const Text('Share')),
-        ],
-      ),
+      builder: (c) => SafeArea(child: Wrap(children: [
+        ListTile(leading: const Icon(Icons.text_fields), title: const Text('Text post'), onTap: () => Navigator.pop(c, 'text')),
+        ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Photo post'), onTap: () => Navigator.pop(c, 'photo')),
+        ListTile(leading: const Icon(Icons.video_library_outlined), title: const Text('Short video'), onTap: () => Navigator.pop(c, 'video')),
+      ])),
     );
-    controller.dispose();
-    if (text == null || text.isEmpty) return;
+    if (choice == null || !context.mounted) return;
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
-    final profile = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
-    await FirebaseFirestore.instance.collection('moments').add({
-      'userId': user.uid,
-      'username': profile.data()?['username'] ?? user.displayName ?? 'user',
-      'text': text,
-      'type': 'text',
-      'createdAt': FieldValue.serverTimestamp(),
-      'likes': <String>[],
-    });
+
+    String caption = '';
+    String? mediaUrl;
+    var type = 'text';
+    try {
+      if (choice == 'text') {
+        final controller = TextEditingController();
+        final result = await showDialog<String>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: const Text('Share a moment'),
+            content: TextField(controller: controller, maxLength: 500, maxLines: 4,
+              decoration: const InputDecoration(hintText: 'What is happening?')),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(c, controller.text.trim()), child: const Text('Post')),
+            ],
+          ),
+        );
+        controller.dispose();
+        if (result == null || result.isEmpty) return;
+        caption = result;
+      } else {
+        final isPhoto = choice == 'photo';
+        final picker = ImagePicker();
+        final picked = isPhoto
+            ? await picker.pickImage(source: ImageSource.gallery, imageQuality: 82, maxWidth: 1600)
+            : await picker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(seconds: 30));
+        if (picked == null || !context.mounted) return;
+
+        final captionController = TextEditingController();
+        final result = await showDialog<String>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: const Text('Add a caption'),
+            content: TextField(controller: captionController, maxLength: 240, maxLines: 3,
+              decoration: const InputDecoration(hintText: 'Write something about this media (optional)')),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(c, captionController.text.trim()), child: const Text('Continue')),
+            ],
+          ),
+        );
+        captionController.dispose();
+        if (result == null) return;
+        caption = result;
+
+        final file = File(picked.path);
+        final bytes = await file.length();
+        if (bytes <= 0 || bytes > 30 * 1024 * 1024) {
+          throw StateError('Choose a file smaller than 30 MB.');
+        }
+        type = isPhoto ? 'photo' : 'video';
+        final progress = ValueNotifier<double>(0);
+        showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (c) => AlertDialog(
+            title: Text(isPhoto ? 'Uploading photo' : 'Uploading video'),
+            content: ValueListenableBuilder<double>(
+              valueListenable: progress,
+              builder: (context, value, _) => Column(mainAxisSize: MainAxisSize.min, children: [
+                LinearProgressIndicator(value: value),
+                const SizedBox(height: 10),
+                Text((value * 100).round().toString() + '%'),
+              ]),
+            ),
+          ),
+        );
+        try {
+          mediaUrl = await MediaStorageService().upload(
+            file: file,
+            contentType: isPhoto ? 'image/jpeg' : 'video/mp4',
+            scope: 'moments',
+            onProgress: (value) => progress.value = value,
+          );
+        } finally {
+          progress.dispose();
+          if (context.mounted && Navigator.of(context).canPop()) Navigator.of(context).pop();
+        }
+      }
+
+      final profile = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+      await FirebaseFirestore.instance.collection('moments').add({
+        'userId': user.uid,
+        'username': profile.data()?['username'] ?? user.displayName ?? 'user',
+        'text': caption,
+        'type': type,
+        if (mediaUrl != null) 'mediaUrl': mediaUrl,
+        'createdAt': FieldValue.serverTimestamp(),
+        'likes': <String>[],
+      });
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Post shared')));
+      }
+    } catch (error) {
+      if (context.mounted) {
+        if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not share post: ' + error.toString())));
+      }
+    }
   }
 
   @override
@@ -191,8 +281,7 @@ class _MomentPost extends StatelessWidget {
             ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.network(mediaUrl, width: double.infinity, height: 210, fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => const SizedBox(height: 100, child: Center(child: Icon(Icons.broken_image_outlined))))),
           if (mediaUrl != null && mediaUrl.isNotEmpty && type == 'video')
-            Container(height: 150, decoration: BoxDecoration(color: const Color(0xFFE8E2F5), borderRadius: BorderRadius.circular(16)),
-              child: const Center(child: Icon(Icons.play_circle_fill, color: _purple, size: 54))),
+            _MomentVideo(url: mediaUrl),
           const Divider(height: 18),
           Row(children: [
             IconButton(
@@ -268,5 +357,58 @@ class _MomentPost extends StatelessWidget {
       ),
     );
     controller.dispose();
+  }
+}
+
+
+class _MomentVideo extends StatefulWidget {
+  const _MomentVideo({required this.url});
+  final String url;
+  @override
+  State<_MomentVideo> createState() => _MomentVideoState();
+}
+
+class _MomentVideoState extends State<_MomentVideo> {
+  late final VideoPlayerController controller;
+  bool failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = VideoPlayerController.networkUrl(Uri.parse(widget.url))
+      ..initialize().then((_) {
+        if (mounted) setState(() {});
+      }).catchError((_) {
+        if (mounted) setState(() => failed = true);
+      });
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (failed) return const SizedBox(height: 130, child: Center(child: Text('Video unavailable')));
+    if (!controller.value.isInitialized) {
+      return const SizedBox(height: 150, child: Center(child: CircularProgressIndicator(color: _purple)));
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: Column(children: [
+        AspectRatio(aspectRatio: controller.value.aspectRatio, child: VideoPlayer(controller)),
+        Row(children: [
+          IconButton(
+            onPressed: () => setState(() {
+              controller.value.isPlaying ? controller.pause() : controller.play();
+            }),
+            icon: Icon(controller.value.isPlaying ? Icons.pause : Icons.play_arrow, color: _purple),
+          ),
+          Expanded(child: VideoProgressIndicator(controller, allowScrubbing: true)),
+        ]),
+      ]),
+    );
   }
 }
