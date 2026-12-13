@@ -234,12 +234,12 @@ jobs:
           for path in candidates:
               source = path.read_text()
               if path.suffix == '.kts':
-                  source, count = re.subn(r'compileSdk\\s*=\\s*\\d+', 'compileSdk = 36', source, count=1)
+                  source, count = re.subn(r'compileSdk\s*=\s*\d+', 'compileSdk = 36', source, count=1)
               else:
-                  source, count = re.subn(r'compileSdkVersion\\s+\\d+', 'compileSdkVersion 36', source, count=1)
+                  source, count = re.subn(r'compileSdkVersion\s+\d+', 'compileSdkVersion 36', source, count=1)
                   if count == 0:
-                      source, count = re.subn(r'compileSdk\\s+\\d+', 'compileSdk 36', source, count=1)
-              if count == 0 and not re.search(r'compileSdk(?:Version)?\\s*(?:=\\s*)?36', source):
+                      source, count = re.subn(r'compileSdk\s+\d+', 'compileSdk 36', source, count=1)
+              if count == 0 and not re.search(r'compileSdk(?:Version)?\s*(?:=\s*)?36', source):
                   raise SystemExit('Could not raise flutter_webrtc compile SDK in ' + str(path))
               path.write_text(source)
               print('flutter_webrtc compile SDK set to 36:', path)
