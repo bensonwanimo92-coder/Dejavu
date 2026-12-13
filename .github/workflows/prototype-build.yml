@@ -138,14 +138,14 @@ jobs:
           gradle.write_text(source)
           print('Set Android minSdk to 23 in', gradle)
           models = {'conversation.dart','group_info.dart','message.dart','message_receipt.dart','outbox_item.dart','privacy_settings.dart','profile.dart'}
-          screens = {'auth_gate.dart','chat_screen.dart','chats_screen.dart','home_screen.dart','sign_in_screen.dart','profile_setup_screen.dart','moments_screen.dart','settings_screen.dart','profile_editor_screen.dart','contact_qr_screen.dart','home_feed_screen.dart','channels_screen.dart','profile_screen.dart','contact_qr_screen.dart'}
+          screens = {'auth_gate.dart','chat_screen.dart','chats_screen.dart','home_screen.dart','sign_in_screen.dart','profile_setup_screen.dart','moments_screen.dart','settings_screen.dart','profile_editor_screen.dart','contact_qr_screen.dart','home_feed_screen.dart','channels_screen.dart','profile_screen.dart'}
           local = {'outbox_database.dart'}
           root = Path('.')
           sources = [
               Path('main.dart'), Path('spark_app.dart'),
               Path('call_screen.dart'), Path('call_relay_service.dart'),
               Path('home_feed_screen.dart'), Path('channels_screen.dart'), Path('profile_screen.dart'),
-              Path('profile_editor_screen.dart'), Path('media_storage_service.dart'),
+              Path('profile_editor_screen.dart'), Path('media_storage_service.dart'), Path('contact_qr_screen.dart'),
           ]
           for f in sources:
               if f.name == 'main.dart':
