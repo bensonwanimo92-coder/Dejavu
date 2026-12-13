@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 const _profilePurple = Color(0xFF673DE6);
 const _profileBlue = Color(0xFF4778F5);
@@ -69,7 +70,10 @@ class ProfileScreen extends StatelessWidget {
                 )),
                 const SizedBox(width: 10),
                 Expanded(child: OutlinedButton.icon(
-                  onPressed: () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Your username is @' + username))),
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: '@' + username));
+                    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Username copied to share')));
+                  },
                   icon: const Icon(Icons.share_outlined),
                   label: const Text('Share Profile'),
                 )),
