@@ -172,17 +172,26 @@ service cloud.firestore {
       allow get, list: if signedIn();
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly([
-          'userId','username','text','type','createdAt','likes'
+          'userId','username','text','type','mediaUrl','createdAt','likes'
         ])
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.username is string
         && request.resource.data.text is string
-        && request.resource.data.text.size() > 0
         && request.resource.data.text.size() <= 500
-        && request.resource.data.type == 'text'
+        && request.resource.data.type in ['text','photo','video']
         && request.resource.data.createdAt == request.time
         && request.resource.data.likes is list
-        && request.resource.data.likes.size() == 0;
+        && request.resource.data.likes.size() == 0
+        && (
+          (request.resource.data.type == 'text'
+            && request.resource.data.text.size() > 0
+            && !('mediaUrl' in request.resource.data))
+          ||
+          (request.resource.data.type in ['photo','video']
+            && request.resource.data.mediaUrl is string
+            && request.resource.data.mediaUrl.matches('^https://')
+            && request.resource.data.mediaUrl.size() <= 2048)
+        );
       allow update: if signedIn()
         && request.resource.data.userId == resource.data.userId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
