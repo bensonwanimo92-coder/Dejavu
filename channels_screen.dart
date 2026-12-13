@@ -67,7 +67,6 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 28),
             children: [
               TextField(
-                readOnly: true,
                 onChanged: (value) => setState(() => query = value.trim().toLowerCase()),
                 decoration: InputDecoration(
                   hintText: 'Search channels, groups, topics…',
