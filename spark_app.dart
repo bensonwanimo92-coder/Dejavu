@@ -10,6 +10,7 @@ import '../screens/home_feed_screen.dart';
 import '../screens/channels_screen.dart';
 import '../screens/profile_screen.dart';
 import 'call_screen.dart';
+import '../screens/profile_editor_screen.dart';
 
 const cyan = Color(0xFF4DD0E1);
 const navy = Color(0xFF0A1A2F);
@@ -247,13 +248,19 @@ class _MainPageState extends State<MainPage> {
     ));
   }
 
+  void editProfile() {
+    Navigator.push(context, MaterialPageRoute(
+      builder: (_) => const ProfileEditorScreen(),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = [
       const HomeFeedScreen(),
       ChatsPage(onAdd: findContact),
       const ChannelsScreen(),
-      ProfileScreen(onSettings: openSettings),
+      ProfileScreen(onSettings: openSettings, onEditProfile: editProfile),
     ];
     return Scaffold(
       appBar: AppBar(
