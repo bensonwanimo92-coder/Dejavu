@@ -344,71 +344,191 @@ class Avatar extends StatelessWidget{
   @override Widget build(BuildContext context){final ok=path.isNotEmpty&&File(path).existsSync();return CircleAvatar(radius:radius,backgroundColor:const Color(0xFF173B55),backgroundImage:ok?FileImage(File(path)):null,child:ok?null:Icon(Icons.person,color:cyan,size:radius*1.2));}
 }
 
-class ChatsPage extends StatelessWidget{
-  const ChatsPage({super.key,required this.onAdd});final VoidCallback onAdd;
-  @override Widget build(BuildContext context){
-    final uid=auth.currentUser!.uid;
-    final stream=db.collection('chats').where('members',arrayContains:uid).orderBy('lastMessageAt',descending:true).snapshots();
-    return Scaffold(floatingActionButton:FloatingActionButton.extended(onPressed:onAdd,backgroundColor:cyan,foregroundColor:navy,icon:const Icon(Icons.person_add_alt_1),label:const Text('Add Contact')),
-      body:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:stream,builder:(c,s){
-        if(s.hasError)return InlineError(message:errorText(s.error!));
-        if(!s.hasData)return const Center(child:CircularProgressIndicator(color:cyan));
-        final docs=s.data!.docs;
-        if(docs.isEmpty)return EmptyState(icon:Icons.forum_outlined,title:'Your conversations start here',subtitle:'Find someone by username and say hello.',action:FilledButton.icon(onPressed:onAdd,icon:const Icon(Icons.person_add),label:const Text('Find a contact')));
-        return ListView.separated(padding:const EdgeInsets.fromLTRB(12,10,12,90),itemCount:docs.length,separatorBuilder:(_,__)=>const SizedBox(height:6),itemBuilder:(c,i){
-          final doc=docs[i],d=doc.data();final members=List<String>.from(d['members']??[]);final other=members.firstWhere((x)=>x!=uid,orElse:()=>'');final names=Map<String,dynamic>.from(d['usernames']??{});final name=names[other] as String? ?? 'Contact';final time=d['lastMessageAt'];
-          return Card(
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: const Color(0xFF173B55),
-                child: Text(name.isEmpty ? '?' : name[0].toUpperCase(),
-                    style: const TextStyle(color: cyan)),
-              ),
-              title: Text('@' + name,
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text(
-                d['lastMessage'] as String? ?? 'Start a conversation',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-                  stream: doc.reference.collection('messages')
-                      .where('isRead', isEqualTo: false).snapshots(),
-                  builder: (context, unread) {
-                    final hasUnread = unread.hasData && unread.data!.docs.any(
-                      (m) => m.data()['senderId'] != uid,
-                    );
-                    return hasUnread
-                        ? Container(
-                            width: 9, height: 9,
-                            margin: const EdgeInsets.only(right: 9),
-                            decoration: const BoxDecoration(
-                              color: cyan, shape: BoxShape.circle,
-                            ),
-                          )
-                        : const SizedBox.shrink();
-                  },
-                ),
-                Text(
-                  time is Timestamp ? DateFormat('HH:mm').format(time.toDate()) : '',
-                  style: Theme.of(c).textTheme.labelSmall,
-                ),
-              ]),
-              onTap: () => Navigator.push(
-                c,
-                MaterialPageRoute(
-                  builder: (_) => ChatPage(
-                    chatId: doc.id,
-                    otherUid: other,
-                    username: name,
-                  ),
-                ),
-              ),
-            ),
+class ChatsPage extends StatefulWidget {
+  const ChatsPage({super.key, required this.onAdd});
+  final VoidCallback onAdd;
+
+  @override
+  State<ChatsPage> createState() => _ChatsPageState();
+}
+
+class _ChatsPageState extends State<ChatsPage> {
+  String query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = auth.currentUser!.uid;
+    final chats = db.collection('chats')
+        .where('members', arrayContains: uid)
+        .orderBy('lastMessageAt', descending: true)
+        .snapshots();
+    final pinsRef = db.collection('users').doc(uid)
+        .collection('settings').doc('chatPreferences');
+
+    return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: widget.onAdd,
+        backgroundColor: cyan,
+        foregroundColor: navy,
+        icon: const Icon(Icons.person_add_alt_1),
+        label: const Text('Add Contact'),
+      ),
+      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: pinsRef.snapshots(),
+        builder: (context, prefs) {
+          final pinnedIds = List<String>.from(
+            prefs.data?.data()?['pinnedChatIds'] ?? const <String>[],
           );
-        });
-      }));
+          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: chats,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) return InlineError(message: errorText(snapshot.error!));
+              if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: cyan));
+
+              final docs = snapshot.data!.docs.where((doc) {
+                final data = doc.data();
+                final usernames = Map<String, dynamic>.from(data['usernames'] ?? {});
+                final other = List<String>.from(data['members'] ?? [])
+                    .firstWhere((member) => member != uid, orElse: () => '');
+                final name = (usernames[other] as String? ?? '').toLowerCase();
+                final last = (data['lastMessage'] as String? ?? '').toLowerCase();
+                return query.isEmpty || name.contains(query) || last.contains(query);
+              }).toList();
+              docs.sort((a, b) {
+                final ap = pinnedIds.contains(a.id) ? 1 : 0;
+                final bp = pinnedIds.contains(b.id) ? 1 : 0;
+                return bp.compareTo(ap);
+              });
+
+              if (docs.isEmpty) {
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
+                  children: [
+                    _chatSearch(),
+                    const SizedBox(height: 30),
+                    EmptyState(
+                      icon: Icons.forum_outlined,
+                      title: query.isEmpty ? 'Your conversations start here' : 'No matching chats',
+                      subtitle: query.isEmpty ? 'Find someone by username and say hello.' : 'Try another name or message.',
+                      action: query.isEmpty
+                          ? FilledButton.icon(onPressed: widget.onAdd, icon: const Icon(Icons.person_add), label: const Text('Find a contact'))
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                );
+              }
+
+              final pinned = docs.where((d) => pinnedIds.contains(d.id)).toList();
+              final all = docs.where((d) => !pinnedIds.contains(d.id)).toList();
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 100),
+                children: [
+                  _chatSearch(),
+                  if (pinned.isNotEmpty) ...[
+                    const SizedBox(height: 18),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+                      child: Text('📌 PINNED', style: TextStyle(color: Color(0xFF673DE6), fontWeight: FontWeight.w800)),
+                    ),
+                    for (final doc in pinned) _chatTile(context, doc, uid, pinsRef, true),
+                  ],
+                  const SizedBox(height: 14),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+                    child: Text('ALL CHATS', style: TextStyle(color: Color(0xFF673DE6), fontWeight: FontWeight.w800)),
+                  ),
+                  for (final doc in all) _chatTile(context, doc, uid, pinsRef, false),
+                ],
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _chatSearch() {
+    return TextField(
+      onChanged: (value) => setState(() => query = value.trim().toLowerCase()),
+      decoration: InputDecoration(
+        hintText: 'Search chats, messages, contacts…',
+        prefixIcon: const Icon(Icons.search, color: Color(0xFF673DE6)),
+        filled: true,
+        fillColor: const Color(0xFFEDE8FF),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+      ),
+    );
+  }
+
+  Widget _chatTile(
+    BuildContext context,
+    QueryDocumentSnapshot<Map<String, dynamic>> doc,
+    String uid,
+    DocumentReference<Map<String, dynamic>> pinsRef,
+    bool pinned,
+  ) {
+    final data = doc.data();
+    final members = List<String>.from(data['members'] ?? []);
+    final other = members.firstWhere((x) => x != uid, orElse: () => '');
+    final names = Map<String, dynamic>.from(data['usernames'] ?? {});
+    final name = names[other] as String? ?? 'Contact';
+    final time = data['lastMessageAt'];
+
+    return Card(
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: 7),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
+      child: ListTile(
+        leading: CircleAvatar(
+          radius: 25,
+          backgroundColor: const Color(0xFFE5DEFF),
+          child: Text(name.isEmpty ? '?' : name[0].toUpperCase(),
+              style: const TextStyle(color: Color(0xFF673DE6), fontWeight: FontWeight.bold)),
+        ),
+        title: Row(children: [
+          Expanded(child: Text(name.startsWith('@') ? name : '@$name',
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.bold))),
+          if (pinned) const Icon(Icons.push_pin, size: 15, color: Color(0xFF673DE6)),
+        ]),
+        subtitle: Text(
+          data['lastMessage'] as String? ?? 'Start a conversation',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: doc.reference.collection('messages').where('isRead', isEqualTo: false).snapshots(),
+            builder: (context, unread) {
+              final hasUnread = unread.hasData && unread.data!.docs.any((m) => m.data()['senderId'] != uid);
+              return hasUnread
+                  ? Container(width: 9, height: 9, margin: const EdgeInsets.only(right: 7),
+                      decoration: const BoxDecoration(color: cyan, shape: BoxShape.circle))
+                  : const SizedBox.shrink();
+            },
+          ),
+          Text(time is Timestamp ? DateFormat('HH:mm').format(time.toDate()) : '',
+              style: Theme.of(context).textTheme.labelSmall),
+          PopupMenuButton<String>(
+            tooltip: 'Chat options',
+            onSelected: (value) async {
+              if (value == 'pin') {
+                await pinsRef.set({'pinnedChatIds': FieldValue.arrayUnion([doc.id])}, SetOptions(merge: true));
+              } else if (value == 'unpin') {
+                await pinsRef.set({'pinnedChatIds': FieldValue.arrayRemove([doc.id])}, SetOptions(merge: true));
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(value: pinned ? 'unpin' : 'pin',
+                  child: Text(pinned ? 'Unpin chat' : 'Pin chat')),
+            ],
+          ),
+        ]),
+        onTap: () => Navigator.push(context, MaterialPageRoute(
+          builder: (_) => ChatPage(chatId: doc.id, otherUid: other, username: name),
+        )),
+      ),
+    );
   }
 }
 
