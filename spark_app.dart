@@ -11,6 +11,7 @@ import '../screens/channels_screen.dart';
 import '../screens/profile_screen.dart';
 import 'call_screen.dart';
 import '../screens/profile_editor_screen.dart';
+import '../screens/contact_qr_screen.dart';
 
 const cyan = Color(0xFF4DD0E1);
 const navy = Color(0xFF0A1A2F);
@@ -292,6 +293,11 @@ class _MainPageState extends State<MainPage> {
             )),
             icon: const Icon(Icons.call_outlined, color: Colors.white),
             tooltip: 'Calls',
+          ),
+          IconButton(
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ContactQrScreen())),
+            icon: const Icon(Icons.qr_code_scanner, color: Colors.white),
+            tooltip: 'Add by QR',
           ),
           IconButton(
             onPressed: openSettings,
