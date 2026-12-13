@@ -34,43 +34,47 @@ class DeJavuApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const purple = Color(0xFF673DE6);
+    const blue = Color(0xFF4778F5);
+    const canvas = Color(0xFFFBF9FF);
     final scheme = ColorScheme.fromSeed(
-      seedColor: cyan,
-      brightness: Brightness.dark,
-      surface: const Color(0xFF11243B),
+      seedColor: purple,
+      brightness: Brightness.light,
+      surface: Colors.white,
     );
     return MaterialApp(
-      title: 'De~javu',
+      title: 'Dejavu',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        brightness: Brightness.dark,
+        brightness: Brightness.light,
         colorScheme: scheme.copyWith(
-          primary: cyan,
-          secondary: cyan,
-          surface: const Color(0xFF11243B),
+          primary: purple,
+          secondary: blue,
+          surface: Colors.white,
+          onSurface: const Color(0xFF202033),
         ),
-        scaffoldBackgroundColor: navy,
+        scaffoldBackgroundColor: canvas,
         appBarTheme: const AppBarTheme(
-          backgroundColor: navy,
+          backgroundColor: purple,
           foregroundColor: Colors.white,
           elevation: 0,
           centerTitle: false,
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: const Color(0xFF142A43),
+          fillColor: const Color(0xFFEDE8FF),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
             borderSide: BorderSide.none,
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: BorderSide(color: Colors.white.withOpacity(.06)),
+            borderSide: BorderSide.none,
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: cyan),
+            borderSide: const BorderSide(color: purple, width: 1.5),
           ),
         ),
       ),

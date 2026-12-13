@@ -30,8 +30,9 @@ service cloud.firestore {
         && request.resource.data.email == resource.data.email
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.keys().hasOnly([
-          'uid','username','displayName','bio','email','photoUrl','createdAt'
+          'uid','username','displayName','bio','email','photoUrl','createdAt','updatedAt'
         ])
+        && request.resource.data.updatedAt == request.time
         && validUsername(request.resource.data.username)
         && request.resource.data.displayName is string
         && request.resource.data.bio is string
@@ -171,17 +172,26 @@ service cloud.firestore {
       allow get, list: if signedIn();
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly([
-          'userId','username','text','type','createdAt','likes'
+          'userId','username','text','type','mediaUrl','createdAt','likes'
         ])
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.username is string
         && request.resource.data.text is string
-        && request.resource.data.text.size() > 0
         && request.resource.data.text.size() <= 500
-        && request.resource.data.type == 'text'
+        && request.resource.data.type in ['text','photo','video']
         && request.resource.data.createdAt == request.time
         && request.resource.data.likes is list
-        && request.resource.data.likes.size() == 0;
+        && request.resource.data.likes.size() == 0
+        && (
+          (request.resource.data.type == 'text'
+            && request.resource.data.text.size() > 0
+            && !('mediaUrl' in request.resource.data))
+          ||
+          (request.resource.data.type in ['photo','video']
+            && request.resource.data.mediaUrl is string
+            && request.resource.data.mediaUrl.matches('^https://')
+            && request.resource.data.mediaUrl.size() <= 2048)
+        );
       allow update: if signedIn()
         && request.resource.data.userId == resource.data.userId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
@@ -199,6 +209,180 @@ service cloud.firestore {
             && request.resource.data.likes.hasAll(resource.data.likes))
         );
       allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+      match /comments/{commentId} {
+        allow get, list: if signedIn();
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['uid','username','text','createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.username is string
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 300
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+      }
     }
+    // Public channel directory; only authenticated users may discover channels.
+    match /channels/{channelId} {
+      allow get, list: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['name','description','ownerUid','ownerName','members','memberCount','createdAt','updatedAt'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerName is string
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 3
+        && request.resource.data.name.size() <= 40
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 180
+        && request.resource.data.members == [request.auth.uid]
+        && request.resource.data.memberCount == 1
+        && request.resource.data.createdAt == request.time;
+      allow update: if signedIn() && (
+        (request.auth.uid == resource.data.ownerUid
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.members == resource.data.members
+          && request.resource.data.memberCount == resource.data.memberCount
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','description','updatedAt'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() >= 3
+          && request.resource.data.name.size() <= 40
+          && request.resource.data.description is string
+          && request.resource.data.description.size() <= 180)
+        ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members','memberCount','updatedAt'])
+          && request.resource.data.members is list
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.memberCount == request.resource.data.members.size()
+          && request.resource.data.memberCount >= 1
+          && (
+            (request.auth.uid in request.resource.data.members
+              && !(request.auth.uid in resource.data.members)
+              && request.resource.data.memberCount == resource.data.memberCount + 1)
+            ||
+            (!(request.auth.uid in request.resource.data.members)
+              && request.auth.uid in resource.data.members
+              && resource.data.members.hasAll(request.resource.data.members)
+              && request.resource.data.memberCount == resource.data.memberCount - 1)
+          ))
+      );
+      allow delete: if signedIn() && request.auth.uid == resource.data.ownerUid;
+
+      match /posts/{postId} {
+        allow get, list: if signedIn();
+        allow create: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/channels/$(channelId)).data.members
+          && request.resource.data.keys().hasOnly(['authorUid','authorName','text','createdAt','likes'])
+          && request.resource.data.authorUid == request.auth.uid
+          && request.resource.data.authorName is string
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1200
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.likes is list
+          && request.resource.data.likes.size() == 0;
+        allow update: if signedIn()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+          && request.resource.data.likes is list
+          && request.resource.data.likes.size() <= 1000
+          && (
+            (request.auth.uid in resource.data.likes
+              && !(request.auth.uid in request.resource.data.likes)
+              && request.resource.data.likes.size() == resource.data.likes.size() - 1
+              && resource.data.likes.hasAll(request.resource.data.likes))
+            ||
+            (!(request.auth.uid in resource.data.likes)
+              && request.auth.uid in request.resource.data.likes
+              && request.resource.data.likes.size() == resource.data.likes.size() + 1
+              && request.resource.data.likes.hasAll(resource.data.likes))
+          );
+        allow delete: if signedIn() && resource.data.authorUid == request.auth.uid;
+      }
+    }
+
+    // WebRTC audio/video call signaling. Only the two members of the source chat can access a call.
+    match /calls/{callId} {
+      function participant() {
+        return signedIn()
+          && request.auth.uid in [resource.data.callerUid, resource.data.calleeUid];
+      }
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'conversationId','callerUid','calleeUid','callerName','calleeName',
+          'media','status','createdAt','updatedAt'
+        ])
+        && request.resource.data.conversationId is string
+        && exists(/databases/$(database)/documents/chats/$(request.resource.data.conversationId))
+        && request.auth.uid in get(/databases/$(database)/documents/chats/$(request.resource.data.conversationId)).data.members
+        && request.resource.data.calleeUid in get(/databases/$(database)/documents/chats/$(request.resource.data.conversationId)).data.members
+        && request.resource.data.callerUid == request.auth.uid
+        && request.resource.data.calleeUid is string
+        && request.resource.data.calleeUid != request.auth.uid
+        && request.resource.data.media in ['audio','video']
+        && request.resource.data.status == 'ringing'
+        && request.resource.data.createdAt == request.time;
+      allow get, list: if participant();
+      allow update: if participant()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'offer','answer','status','acceptedAt','endedAt','updatedAt'
+        ])
+        && request.resource.data.updatedAt == request.time
+        && (
+          (request.auth.uid == resource.data.callerUid
+            && (
+              (request.resource.data.offer is map
+                && request.resource.data.offer.sdp is string
+                && request.resource.data.offer.sdp.size() <= 20000
+                && request.resource.data.status == resource.data.status)
+              || request.resource.data.status == 'ended'
+            ))
+          ||
+          (request.auth.uid == resource.data.calleeUid
+            && (
+              (request.resource.data.answer is map
+                && request.resource.data.answer.sdp is string
+                && request.resource.data.answer.sdp.size() <= 20000
+                && request.resource.data.status == 'accepted')
+              || request.resource.data.status in ['declined','ended']
+            ))
+        );
+      allow delete: if false;
+
+      match /callerCandidates/{candidateId} {
+        function callParticipants() {
+          return signedIn()
+            && request.auth.uid in [
+              get(/databases/$(database)/documents/calls/$(callId)).data.callerUid,
+              get(/databases/$(database)/documents/calls/$(callId)).data.calleeUid
+            ];
+        }
+        allow get, list: if callParticipants();
+        allow create: if signedIn()
+          && request.auth.uid == get(/databases/$(database)/documents/calls/$(callId)).data.callerUid
+          && request.resource.data.keys().hasOnly(['candidate','sdpMid','sdpMLineIndex','usernameFragment'])
+          && request.resource.data.candidate is string
+          && request.resource.data.candidate.size() <= 2000;
+        allow update, delete: if false;
+      }
+
+      match /calleeCandidates/{candidateId} {
+        function callParticipants() {
+          return signedIn()
+            && request.auth.uid in [
+              get(/databases/$(database)/documents/calls/$(callId)).data.callerUid,
+              get(/databases/$(database)/documents/calls/$(callId)).data.calleeUid
+            ];
+        }
+        allow get, list: if callParticipants();
+        allow create: if signedIn()
+          && request.auth.uid == get(/databases/$(database)/documents/calls/$(callId)).data.calleeUid
+          && request.resource.data.keys().hasOnly(['candidate','sdpMid','sdpMLineIndex','usernameFragment'])
+          && request.resource.data.candidate is string
+          && request.resource.data.candidate.size() <= 2000;
+        allow update, delete: if false;
+      }
+    }
+
   }
 }
