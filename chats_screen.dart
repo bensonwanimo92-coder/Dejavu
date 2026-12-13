@@ -3,7 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../services/conversation_service.dart';
-import 'contact_discovery_service.dart';
+import '../services/contact_discovery_service.dart';
 import 'chat_screen.dart';
 import 'contact_qr_screen.dart';
 
