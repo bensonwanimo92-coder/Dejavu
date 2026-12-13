@@ -126,7 +126,7 @@ class _ScannerState extends State<_Scanner> {
       body: MobileScanner(
         onDetect: (capture) {
           if (done) return;
-          final raw = capture.barcodes.firstOrNull?.rawValue;
+          final raw = capture.barcodes.isEmpty ? null : capture.barcodes.first.rawValue;
           if (raw == null) return;
           done = true;
           Navigator.pop(context, raw);
