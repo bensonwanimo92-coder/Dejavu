@@ -68,6 +68,8 @@ class MomentsScreen extends StatelessWidget {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
     final uid = user.uid;
+    final profile = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+    final username = (profile.data()?['username'] as String?) ?? 'user';
     String? mediaUrl;
     String caption = '';
     var uploadDialogOpen = false;
@@ -125,13 +127,13 @@ class MomentsScreen extends StatelessWidget {
       }
 
       await FirebaseFirestore.instance.collection('moments').add({
-        'uid': uid,
-        'kind': choice == 'text' ? 'text' : choice.startsWith('photo') ? 'photo' : 'video',
-        'mediaUrl': mediaUrl,
+        'userId': uid,
+        'username': username,
+        'type': choice == 'text' ? 'text' : choice.startsWith('photo') ? 'photo' : 'video',
+        if (mediaUrl != null) 'mediaUrl': mediaUrl,
         'text': caption,
         'createdAt': FieldValue.serverTimestamp(),
-        'expiresAt': Timestamp.fromDate(DateTime.now().add(const Duration(hours: 24))),
-        'views': <String>[],
+        'likes': <String>[],
       });
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Moment posted · expires in 24 hours')));
@@ -157,8 +159,7 @@ class MomentsScreen extends StatelessWidget {
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance.collection('moments')
-            .where('expiresAt', isGreaterThan: Timestamp.now())
-            .orderBy('expiresAt').snapshots(),
+            .orderBy('createdAt', descending: true).limit(40).snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) return Center(child: Text('Moments unavailable: ${snapshot.error}'));
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
@@ -180,8 +181,8 @@ class MomentsScreen extends StatelessWidget {
               for (final doc in docs)
                 Builder(builder: (context) {
                   final data = doc.data();
-                  final own = data['uid'] == uid;
-                  final kind = data['kind'] ?? 'text';
+                  final own = data['userId'] == uid;
+                  final kind = data['type'] ?? 'text';
                   final caption = data['text'] as String? ?? '';
                   return Card(
                     clipBehavior: Clip.antiAlias,
@@ -224,7 +225,7 @@ class _MomentViewerState extends State<_MomentViewer> {
   @override
   void initState() {
     super.initState();
-    if (widget.data['kind'] == 'video') {
+    if (widget.data['type'] == 'video') {
       final url = widget.data['mediaUrl'] as String?;
       if (url != null && url.isNotEmpty) {
         _video = VideoPlayerController.networkUrl(Uri.parse(url))
