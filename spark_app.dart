@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import '../screens/home_feed_screen.dart';
 import '../screens/channels_screen.dart';
 import '../screens/profile_screen.dart';
+import 'call_screen.dart';
 
 const cyan = Color(0xFF4DD0E1);
 const navy = Color(0xFF0A1A2F);
@@ -279,6 +280,13 @@ class _MainPageState extends State<MainPage> {
             tooltip: 'Find people',
           ),
           IconButton(
+            onPressed: () => Navigator.push(context, MaterialPageRoute(
+              builder: (_) => const CallsPage(),
+            )),
+            icon: const Icon(Icons.call_outlined, color: Colors.white),
+            tooltip: 'Calls',
+          ),
+          IconButton(
             onPressed: openSettings,
             icon: const Icon(Icons.tune_rounded, color: Colors.white),
             tooltip: 'Settings',
@@ -473,11 +481,38 @@ class _ChatPageState extends State<ChatPage>{
     }
     if(mounted)setState(() { sending=false; sendError=failure==null?null:errorText(failure); if(failure!=null){composer.text=text; composer.selection=TextSelection.collapsed(offset:text.length);} });
   }
+  Future<void> startCall({required bool video}) async {
+    try {
+      final callId = await DeJavuCallService().createCall(
+        conversationId: widget.chatId,
+        peerUid: widget.otherUid,
+        peerName: widget.username,
+        video: video,
+      );
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(
+        builder: (_) => DeJavuCallScreen(
+          callId: callId,
+          peerUid: widget.otherUid,
+          peerName: widget.username,
+          video: video,
+          isCaller: true,
+        ),
+      ));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not start call: ' + errorText(e))),
+        );
+      }
+    }
+  }
+
   @override Widget build(BuildContext context){
     final uid=auth.currentUser!.uid;final stream=db.collection('chats').doc(widget.chatId).collection('messages').orderBy('createdAt',descending:true).snapshots();
     return Scaffold(appBar:AppBar(title:Text('@'+widget.username),actions:[
-      IconButton(onPressed:()=>ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Calls coming soon'))),icon:const Icon(Icons.call_outlined)),
-      IconButton(onPressed:()=>ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Calls coming soon'))),icon:const Icon(Icons.videocam_outlined)),
+      IconButton(onPressed:()=>startCall(video:false),icon:const Icon(Icons.call_outlined),tooltip:'Voice call'),
+      IconButton(onPressed:()=>startCall(video:true),icon:const Icon(Icons.videocam_outlined),tooltip:'Video call'),
     ]),body:Column(children:[
       if(sendError!=null)MaterialBanner(content:Text('Message not sent: '+sendError!),leading:const Icon(Icons.sync_problem),actions:[TextButton(onPressed:()=>setState(()=>sendError=null),child:const Text('Dismiss')),TextButton(onPressed:send,child:const Text('Retry'))]),
       Expanded(child:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:stream,builder:(c,s){
@@ -532,20 +567,83 @@ class _MomentsPageState extends State<MomentsPage>{
   }
 }
 
-class CallsPage extends StatelessWidget{
+class CallsPage extends StatelessWidget {
   const CallsPage({super.key});
-  void soon(BuildContext c)=>ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('Calls coming soon')));
-  @override Widget build(BuildContext context){
-    final calls=[('Amina','Incoming voice call','Today · 10:42',Icons.call_received),('Kevin','Outgoing video call','Yesterday · 18:20',Icons.videocam),('Brian','Missed voice call','Yesterday · 09:15',Icons.call_missed)];
-    return ListView(padding:const EdgeInsets.all(14),children:[
-      Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        const Text('Stay close, wherever you are',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
-        const SizedBox(height:6),const Text('Voice and video calling are coming to De~javu.'),
-        const SizedBox(height:14),Row(children:[Expanded(child:FilledButton.icon(onPressed:()=>soon(context),icon:const Icon(Icons.call),label:const Text('Voice Call'))),const SizedBox(width:8),Expanded(child:OutlinedButton.icon(onPressed:()=>soon(context),icon:const Icon(Icons.videocam),label:const Text('Video Call')))]),
-      ]))),
-      const Padding(padding:EdgeInsets.fromLTRB(4,20,4,8),child:Text('Recent calls',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold))),
-      for(final call in calls)Card(child:ListTile(leading:CircleAvatar(backgroundColor:const Color(0xFF173B55),child:Icon(call.$4,color:cyan)),title:Text(call.$1),subtitle:Text(call.$2),trailing:Text(call.$3,style:Theme.of(context).textTheme.labelSmall),onTap:()=>soon(context))),
-    ]);
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = auth.currentUser?.uid;
+    if (uid == null) return const Center(child: Text('Sign in to view calls.'));
+    final incoming = db.collection('calls')
+        .where('calleeUid', isEqualTo: uid)
+        .limit(30)
+        .snapshots();
+    return Scaffold(
+      backgroundColor: const Color(0xFFFBF9FF),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: incoming,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return InlineError(message: errorText(snapshot.error!));
+          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          final docs = snapshot.data!.docs.where((d) => d.data()['status'] == 'ringing').toList();
+          if (docs.isEmpty) {
+            return const EmptyState(
+              icon: Icons.call_outlined,
+              title: 'No incoming calls',
+              subtitle: 'Voice and video calls from your De~javu contacts will appear here.',
+            );
+          }
+          return ListView(
+            padding: const EdgeInsets.all(14),
+            children: [
+              const Text('Incoming calls', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 10),
+              for (final doc in docs)
+                Card(
+                  color: Colors.white,
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: const Color(0xFFE7DFFF),
+                      child: Icon(
+                        doc.data()['media'] == 'video' ? Icons.videocam : Icons.call,
+                        color: const Color(0xFF673DE6),
+                      ),
+                    ),
+                    title: Text(doc.data()['callerName'] as String? ?? 'Dejavu contact'),
+                    subtitle: Text(doc.data()['media'] == 'video' ? 'Incoming video call' : 'Incoming voice call'),
+                    trailing: Wrap(
+                      spacing: 4,
+                      children: [
+                        IconButton(
+                          tooltip: 'Decline',
+                          onPressed: () => doc.reference.update({
+                            'status': 'declined',
+                            'updatedAt': FieldValue.serverTimestamp(),
+                          }),
+                          icon: const Icon(Icons.call_end, color: Colors.redAccent),
+                        ),
+                        IconButton(
+                          tooltip: 'Answer',
+                          onPressed: () => Navigator.push(context, MaterialPageRoute(
+                            builder: (_) => DeJavuCallScreen(
+                              callId: doc.id,
+                              peerUid: doc.data()['callerUid'] as String,
+                              peerName: doc.data()['callerName'] as String? ?? 'Contact',
+                              video: doc.data()['media'] == 'video',
+                              isCaller: false,
+                            ),
+                          )),
+                          icon: const Icon(Icons.call, color: Colors.green),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
   }
 }
 
