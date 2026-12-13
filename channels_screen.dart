@@ -5,8 +5,14 @@ import 'package:flutter/material.dart';
 const _channelPurple = Color(0xFF673DE6);
 const _channelBlue = Color(0xFF4778F5);
 
-class ChannelsScreen extends StatelessWidget {
+class ChannelsScreen extends StatefulWidget {
   const ChannelsScreen({super.key});
+  @override
+  State<ChannelsScreen> createState() => _ChannelsScreenState();
+}
+
+class _ChannelsScreenState extends State<ChannelsScreen> {
+  String query = '';
 
   Future<void> _createChannel(BuildContext context) async {
     final name = TextEditingController();
@@ -52,13 +58,17 @@ class ChannelsScreen extends StatelessWidget {
         builder: (context, snapshot) {
           if (snapshot.hasError) return Center(child: Text('Channels unavailable: ' + snapshot.error.toString()));
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: _channelPurple));
-          final docs = snapshot.data!.docs;
+          final docs = snapshot.data!.docs.where((doc) {
+            final data = doc.data();
+            final searchable = ((data['name'] as String?) ?? '') + ' ' + ((data['description'] as String?) ?? '');
+            return searchable.toLowerCase().contains(query);
+          }).toList();
           return ListView(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 28),
             children: [
               TextField(
                 readOnly: true,
-                onTap: () => _createChannel(context),
+                onChanged: (value) => setState(() => query = value.trim().toLowerCase()),
                 decoration: InputDecoration(
                   hintText: 'Search channels, groups, topics…',
                   prefixIcon: const Icon(Icons.search, color: _channelPurple),
@@ -144,7 +154,7 @@ class _ChannelCard extends StatelessWidget {
             ])),
             const SizedBox(width: 8),
             FilledButton.tonal(
-              onPressed: uid.isEmpty ? null : () async {
+              onPressed: uid.isEmpty || (joined && members.length <= 1) ? null : () async {
                 final ref = FirebaseFirestore.instance.collection('channels').doc(id);
                 await ref.update({
                   'members': joined ? FieldValue.arrayRemove([uid]) : FieldValue.arrayUnion([uid]),
@@ -152,7 +162,7 @@ class _ChannelCard extends StatelessWidget {
                   'updatedAt': FieldValue.serverTimestamp(),
                 });
               },
-              child: Text(joined ? 'Joined' : 'Join'),
+              child: Text(joined ? (members.length <= 1 ? 'Owner' : 'Joined') : 'Join'),
             ),
           ]),
         ),
