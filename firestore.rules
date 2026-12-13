@@ -209,7 +209,8 @@ service cloud.firestore {
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 300
           && request.resource.data.createdAt == request.time;
-        allow update, delete: if signedIn() && resource.data.uid == request.auth.uid;
+        allow update: if false;
+        allow delete: if signedIn() && resource.data.uid == request.auth.uid;
       }
     }
     // Public channel directory; only authenticated users may discover channels.
@@ -232,6 +233,7 @@ service cloud.firestore {
           && request.resource.data.ownerUid == resource.data.ownerUid
           && request.resource.data.members == resource.data.members
           && request.resource.data.memberCount == resource.data.memberCount
+          && request.resource.data.updatedAt == request.time
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','description','updatedAt'])
           && request.resource.data.name is string
           && request.resource.data.name.size() >= 3
@@ -241,6 +243,7 @@ service cloud.firestore {
         ||
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members','memberCount','updatedAt'])
           && request.resource.data.members is list
+          && request.resource.data.updatedAt == request.time
           && request.resource.data.memberCount == request.resource.data.members.size()
           && request.resource.data.memberCount >= 1
           && (
