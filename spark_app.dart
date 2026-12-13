@@ -6,6 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
+import '../screens/home_feed_screen.dart';
+import '../screens/channels_screen.dart';
+import '../screens/profile_screen.dart';
 
 const cyan = Color(0xFF4DD0E1);
 const navy = Color(0xFF0A1A2F);
@@ -178,50 +181,139 @@ class _SetupPageState extends State<SetupPage>{
   ]));
 }
 
-class MainPage extends StatefulWidget {const MainPage({super.key});@override State<MainPage> createState()=>_MainPageState();}
-class _MainPageState extends State<MainPage>{
-  int tab=0;
-  @override void initState(){super.initState();_syncPublicProfile();}
+class MainPage extends StatefulWidget {
+  const MainPage({super.key});
+  @override
+  State<MainPage> createState() => _MainPageState();
+}
+
+class _MainPageState extends State<MainPage> {
+  int tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncPublicProfile();
+  }
+
   Future<void> _syncPublicProfile() async {
-    // Backfill the email-free directory for accounts created before this directory existed.
     try {
-      final uid=auth.currentUser!.uid;
-      final snapshot=await db.collection('users').doc(uid).get();
-      final data=snapshot.data();
-      if(data==null)return;
+      final uid = auth.currentUser!.uid;
+      final snapshot = await db.collection('users').doc(uid).get();
+      final data = snapshot.data();
+      if (data == null) return;
       await db.collection('publicProfiles').doc(uid).set({
-        'uid':uid,'username':data['username']??'',
-        'displayName':data['displayName']??'','bio':data['bio']??'',
-        'photoUrl':data['photoUrl']??'',
-        'updatedAt':FieldValue.serverTimestamp(),
-      },SetOptions(merge:true));
-    } catch (_) { /* a later profile save retries the directory sync */ }
+        'uid': uid,
+        'username': data['username'] ?? '',
+        'displayName': data['displayName'] ?? '',
+        'bio': data['bio'] ?? '',
+        'photoUrl': data['photoUrl'] ?? '',
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (_) {
+      // A later profile save retries the public directory sync.
+    }
   }
-  Future<void> findContact()async{
-    final result=await showDialog<Map<String,dynamic>>(context:context,builder:(_)=>const FindContactDialog());
-    if(result==null||!mounted)return;
-    try{
-      final id=await createOrGetChat(result);
-      if(!mounted)return;
-      Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatPage(chatId:id,otherUid:result['uid'],username:result['username'])));
-    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(errorText(e))));}
+
+  Future<void> findContact() async {
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => const FindContactDialog(),
+    );
+    if (result == null || !mounted) return;
+    try {
+      final id = await createOrGetChat(result);
+      if (!mounted) return;
+      Navigator.push(context, MaterialPageRoute(
+        builder: (_) => ChatPage(
+          chatId: id,
+          otherUid: result['uid'],
+          username: result['username'],
+        ),
+      ));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(errorText(e))),
+        );
+      }
+    }
   }
-  @override Widget build(BuildContext context){
-    final pages=[ChatsPage(onAdd:findContact),const MomentsPage(),const CallsPage(),const SettingsPage()];
+
+  void openSettings() {
+    Navigator.push(context, MaterialPageRoute(
+      builder: (_) => const SettingsPage(),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = [
+      const HomeFeedScreen(),
+      ChatsPage(onAdd: findContact),
+      const ChannelsScreen(),
+      ProfileScreen(onSettings: openSettings),
+    ];
     return Scaffold(
-      appBar:AppBar(title:const Row(children:[Icon(Icons.bolt,color:cyan),SizedBox(width:7),Text('De~javu',style:TextStyle(fontWeight:FontWeight.bold))]),
-        actions:[
-          IconButton(onPressed:findContact,icon:const Icon(Icons.search),tooltip:'Find contact'),
-          IconButton(onPressed:findContact,icon:const Icon(Icons.add),tooltip:'Add contact'),
-          StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream:db.collection('users').doc(auth.currentUser!.uid).snapshots(),builder:(c,s)=>IconButton(onPressed:()=>setState(()=>tab=3),icon:Avatar(path:s.data?.data()?['photoUrl']??'',radius:15))),
+      appBar: AppBar(
+        title: const Row(children: [
+          Icon(Icons.auto_awesome, color: Colors.white),
+          SizedBox(width: 8),
+          Text('Dejavu', style: TextStyle(
+            color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .2,
+          )),
         ]),
-      body:IndexedStack(index:tab,children:pages),
-      bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const[
-        NavigationDestination(icon:Icon(Icons.chat_bubble_outline),selectedIcon:Icon(Icons.chat_bubble),label:'Chats'),
-        NavigationDestination(icon:Icon(Icons.auto_awesome_outlined),selectedIcon:Icon(Icons.auto_awesome),label:'Moments'),
-        NavigationDestination(icon:Icon(Icons.call_outlined),selectedIcon:Icon(Icons.call),label:'Calls'),
-        NavigationDestination(icon:Icon(Icons.settings_outlined),selectedIcon:Icon(Icons.settings),label:'Settings'),
-      ]),
+        flexibleSpace: const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xFF6638E8), Color(0xFF426FEF)],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+            ),
+          ),
+        ),
+        actions: [
+          IconButton(
+            onPressed: findContact,
+            icon: const Icon(Icons.search, color: Colors.white),
+            tooltip: 'Find people',
+          ),
+          IconButton(
+            onPressed: openSettings,
+            icon: const Icon(Icons.tune_rounded, color: Colors.white),
+            tooltip: 'Settings',
+          ),
+        ],
+      ),
+      body: IndexedStack(index: tab, children: pages),
+      bottomNavigationBar: NavigationBar(
+        backgroundColor: const Color(0xFFFBF9FF),
+        indicatorColor: const Color(0xFFE6DEFF),
+        selectedIndex: tab,
+        onDestinationSelected: (value) => setState(() => tab = value),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded, color: Color(0xFF673DE6)),
+            label: 'Home',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.chat_bubble_outline),
+            selectedIcon: Icon(Icons.chat_bubble, color: Color(0xFF673DE6)),
+            label: 'Chats',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.auto_awesome_mosaic_outlined),
+            selectedIcon: Icon(Icons.auto_awesome_mosaic, color: Color(0xFF673DE6)),
+            label: 'Channels',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person, color: Color(0xFF673DE6)),
+            label: 'Profile',
+          ),
+        ],
+      ),
     );
   }
 }
