@@ -7,8 +7,9 @@ const _profilePurple = Color(0xFF673DE6);
 const _profileBlue = Color(0xFF4778F5);
 
 class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key, required this.onSettings});
+  const ProfileScreen({super.key, required this.onSettings, required this.onEditProfile});
   final VoidCallback onSettings;
+  final VoidCallback onEditProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +65,7 @@ class ProfileScreen extends StatelessWidget {
               const SizedBox(height: 16),
               Row(children: [
                 Expanded(child: FilledButton(
-                  onPressed: onSettings,
+                  onPressed: onEditProfile,
                   style: FilledButton.styleFrom(backgroundColor: _profilePurple),
                   child: const Text('Edit Profile'),
                 )),
