@@ -31,6 +31,7 @@ class HomeFeedScreen extends StatelessWidget {
     String caption = '';
     String? mediaUrl;
     var type = 'text';
+    var uploadDialogOpen = false;
     try {
       if (choice == 'text') {
         final controller = TextEditingController();
@@ -81,6 +82,7 @@ class HomeFeedScreen extends StatelessWidget {
         }
         type = isPhoto ? 'photo' : 'video';
         final progress = ValueNotifier<double>(0);
+        uploadDialogOpen = true;
         showDialog<void>(
           context: context,
           barrierDismissible: false,
@@ -105,7 +107,8 @@ class HomeFeedScreen extends StatelessWidget {
           );
         } finally {
           progress.dispose();
-          if (context.mounted && Navigator.of(context).canPop()) Navigator.of(context).pop();
+          if (context.mounted && uploadDialogOpen && Navigator.of(context).canPop()) Navigator.of(context).pop();
+          uploadDialogOpen = false;
         }
       }
 
@@ -124,7 +127,7 @@ class HomeFeedScreen extends StatelessWidget {
       }
     } catch (error) {
       if (context.mounted) {
-        if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+        if (uploadDialogOpen && Navigator.of(context).canPop()) Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not share post: ' + error.toString())));
       }
     }
