@@ -322,7 +322,9 @@ service cloud.firestore {
         && request.resource.data.media in ['audio','video']
         && request.resource.data.status == 'ringing'
         && request.resource.data.createdAt == request.time;
-      allow get, list: if participant();
+      allow get: if participant();
+      // The incoming-call inbox queries only documents addressed to the signed-in user.
+      allow list: if signedIn() && resource.data.calleeUid == request.auth.uid;
       allow update: if participant()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'offer','answer','status','acceptedAt','endedAt','updatedAt'
