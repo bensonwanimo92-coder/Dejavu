@@ -59,6 +59,7 @@ Future<void> createProfile(User user, String username, String displayName) async
     tx.set(userRef, {
       'uid':user.uid,'username':name,'displayName':display,'bio':'',
       'email':user.email ?? '', 'photoUrl':'','createdAt':FieldValue.serverTimestamp(),
+      'updatedAt':FieldValue.serverTimestamp(), 'usernameUpdatedAt':FieldValue.serverTimestamp(),
     });
     tx.set(publicRef, {
       'uid':user.uid,'username':name,'displayName':display,'bio':'','photoUrl':'',
