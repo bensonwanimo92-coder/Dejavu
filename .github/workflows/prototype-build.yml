@@ -2,7 +2,7 @@ name: De~javu Android APK Builds
 on:
   workflow_dispatch:
   push:
-    branches: [main, upgrade/full-redesign, spark-client-only-rebuild, ui/mockup-replica]
+    branches: [main, upgrade/full-redesign, spark-client-only-rebuild, ui/mockup-replica, fix/core-messaging-contacts-media]
 concurrency:
   group: dejavu-android-${{ github.ref }}
   cancel-in-progress: true
@@ -257,3 +257,17 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
+
+  functions-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Firebase Functions dependencies
+        working-directory: functions
+        run: npm install --no-audit --no-fund
+      - name: Type-check Firebase Functions
+        working-directory: functions
+        run: npm run build

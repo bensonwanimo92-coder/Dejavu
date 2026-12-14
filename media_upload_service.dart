@@ -38,14 +38,21 @@ class MediaUploadService {
       'X-Conversation-Id': conversationId,
     });
     var sent = 0;
-    await for (final chunk in file.openRead()) {
-      request.sink.add(chunk);
-      sent += chunk.length;
-      onProgress?.call(sent / size);
+    final responseFuture = _client.send(request);
+    late final http.StreamedResponse response;
+    try {
+      await for (final chunk in file.openRead()) {
+        request.sink.add(chunk);
+        sent += chunk.length;
+        onProgress?.call(sent / size);
+      }
+      await request.sink.close();
+      response = await responseFuture.timeout(const Duration(minutes: 3));
+    } catch (_) {
+      try { await request.sink.close(); } catch (_) {}
+      rethrow;
     }
-    await request.sink.close();
-    final response = await _client.send(request);
-    final body = await response.stream.bytesToString();
+    final body = await response.stream.bytesToString().timeout(const Duration(minutes: 2));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       var message = body;
       try { message = (jsonDecode(body) as Map<String, dynamic>)['error']?.toString() ?? body; } catch (_) {}

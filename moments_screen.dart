@@ -17,7 +17,7 @@ class MomentsScreen extends StatelessWidget {
         title: const Text('Write a moment'),
         content: TextField(
           controller: controller,
-          maxLength: 600,
+          maxLength: 500,
           maxLines: 5,
           decoration: const InputDecoration(hintText: 'Share what is happening…'),
         ),
@@ -44,7 +44,7 @@ class MomentsScreen extends StatelessWidget {
           decoration: const InputDecoration(hintText: 'Add a little context (optional)'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Skip')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, ''), child: const Text('Skip')),
           FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Continue')),
         ],
       ),
@@ -133,6 +133,7 @@ class MomentsScreen extends StatelessWidget {
         if (mediaUrl != null) 'mediaUrl': mediaUrl,
         'text': caption,
         'createdAt': FieldValue.serverTimestamp(),
+        'expiresAt': Timestamp.fromDate(DateTime.now().add(const Duration(hours: 24))),
         'likes': <String>[],
       });
       if (context.mounted) {
@@ -163,7 +164,15 @@ class MomentsScreen extends StatelessWidget {
         builder: (context, snapshot) {
           if (snapshot.hasError) return Center(child: Text('Moments unavailable: ${snapshot.error}'));
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-          final docs = snapshot.data!.docs;
+          final now = DateTime.now();
+          final docs = snapshot.data!.docs.where((doc) {
+            final data = doc.data();
+            final expiry = data['expiresAt'];
+            if (expiry is Timestamp) return expiry.toDate().isAfter(now);
+            final created = data['createdAt'];
+            return created is Timestamp &&
+                created.toDate().add(const Duration(hours: 24)).isAfter(now);
+          }).toList();
           if (docs.isEmpty) {
             return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.auto_awesome, size: 54, color: Color(0xff42d8ff)),
@@ -246,7 +255,7 @@ class _MomentViewerState extends State<_MomentViewer> {
 
   @override
   Widget build(BuildContext context) {
-    final kind = widget.data['kind'] as String? ?? 'text';
+    final kind = widget.data['type'] as String? ?? 'text';
     final caption = widget.data['text'] as String? ?? '';
     final url = widget.data['mediaUrl'] as String?;
     final video = _video;

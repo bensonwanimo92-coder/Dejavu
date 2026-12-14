@@ -5,6 +5,15 @@ import 'package:flutter/services.dart';
 
 const _profilePurple = Color(0xFF673DE6);
 
+bool _momentIsActive(Map<String, dynamic> data) {
+  final now = DateTime.now();
+  final expiry = data['expiresAt'];
+  if (expiry is Timestamp) return expiry.toDate().isAfter(now);
+  final created = data['createdAt'];
+  return created is Timestamp &&
+      created.toDate().add(const Duration(hours: 24)).isAfter(now);
+}
+
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key, required this.onSettings, required this.onEditProfile});
   final VoidCallback onSettings;
@@ -53,7 +62,7 @@ class ProfileScreen extends StatelessWidget {
               StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                 stream: posts,
                 builder: (context, p) {
-                  final count = p.data?.docs.length ?? 0;
+                  final count = p.data?.docs.where((doc) => _momentIsActive(doc.data())).length ?? 0;
                   return Row(children: [
                     _Stat(value: count.toString(), label: 'Posts'),
                     const _Stat(value: '—', label: 'Followers'),
@@ -86,7 +95,7 @@ class ProfileScreen extends StatelessWidget {
                 builder: (context, p) {
                   if (p.hasError) return Text('Posts unavailable: ' + p.error.toString());
                   if (!p.hasData) return const Center(child: CircularProgressIndicator());
-                  final docs = p.data!.docs;
+                  final docs = p.data!.docs.where((doc) => _momentIsActive(doc.data())).toList();
                   if (docs.isEmpty) return const Padding(padding: EdgeInsets.all(24), child: Text('Your photos, videos and stories will appear here.'));
                   return GridView.builder(
                     shrinkWrap: true,

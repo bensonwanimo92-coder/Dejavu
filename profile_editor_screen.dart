@@ -107,7 +107,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
         'displayName': displayName,
         'bio': bioText,
         'updatedAt': FieldValue.serverTimestamp(),
-        if (photo != null) 'photoUrl': photo,
+        'photoUrl': photo ?? existing['photoUrl'] ?? '',
       };
       await userRef.set({
         'displayName': displayName,

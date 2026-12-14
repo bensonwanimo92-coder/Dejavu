@@ -24,10 +24,21 @@ class MediaStorageService {
     request.contentLength = bytes;
     request.headers.addAll({'Authorization': 'Bearer ${token ?? ''}', 'Content-Type': 'application/octet-stream', 'X-Content-Type': contentType, 'X-Media-Scope': scope});
     var sent = 0;
-    await for (final chunk in file.openRead()) { request.sink.add(chunk); sent += chunk.length; onProgress?.call(sent / bytes); }
-    await request.sink.close();
-    final response = await _client.send(request);
-    final body = await response.stream.bytesToString();
+    final responseFuture = _client.send(request);
+    late final http.StreamedResponse response;
+    try {
+      await for (final chunk in file.openRead()) {
+        request.sink.add(chunk);
+        sent += chunk.length;
+        onProgress?.call(sent / bytes);
+      }
+      await request.sink.close();
+      response = await responseFuture.timeout(const Duration(minutes: 3));
+    } catch (_) {
+      try { await request.sink.close(); } catch (_) {}
+      rethrow;
+    }
+    final body = await response.stream.bytesToString().timeout(const Duration(minutes: 2));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       var message = body;
       try { message = (jsonDecode(body) as Map<String, dynamic>)['error']?.toString() ?? body; } catch (_) {}

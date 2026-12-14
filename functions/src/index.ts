@@ -22,8 +22,19 @@ export const reserveUsername = onCall({ enforceAppCheck: false }, async (request
     if (nameSnap.exists && nameSnap.data()?.uid !== uid) throw new HttpsError('already-exists', 'Username is already taken.');
     const old = userSnap.data()?.username;
     if (old && old !== username) throw new HttpsError('failed-precondition', 'Username changes are not yet supported.');
+    const profile = userSnap.data() ?? {};
     tx.set(nameRef, { uid, username, createdAt: nameSnap.exists ? nameSnap.data()?.createdAt : FieldValue.serverTimestamp() });
-    tx.set(userRef, { username, usernameUpdatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    tx.set(userRef, {
+      uid,
+      username,
+      usernameUpdatedAt: FieldValue.serverTimestamp(),
+      displayName: profile.displayName ?? '',
+      bio: profile.bio ?? '',
+      email: profile.email ?? request.auth?.token.email ?? '',
+      photoUrl: profile.photoUrl ?? '',
+      createdAt: profile.createdAt ?? FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
   });
   return { username };
 });

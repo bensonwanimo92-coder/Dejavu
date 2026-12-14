@@ -120,6 +120,7 @@ class HomeFeedScreen extends StatelessWidget {
         'type': type,
         if (mediaUrl != null) 'mediaUrl': mediaUrl,
         'createdAt': FieldValue.serverTimestamp(),
+        'expiresAt': Timestamp.fromDate(DateTime.now().add(const Duration(hours: 24))),
         'likes': <String>[],
       });
       if (context.mounted) {
@@ -145,7 +146,15 @@ class HomeFeedScreen extends StatelessWidget {
         builder: (context, snapshot) {
           if (snapshot.hasError) return Center(child: Text('Feed unavailable: ' + snapshot.error.toString()));
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: _purple));
-          final docs = snapshot.data!.docs;
+          final now = DateTime.now();
+          final docs = snapshot.data!.docs.where((doc) {
+            final data = doc.data();
+            final expiry = data['expiresAt'];
+            if (expiry is Timestamp) return expiry.toDate().isAfter(now);
+            final created = data['createdAt'];
+            return created is Timestamp &&
+                created.toDate().add(const Duration(hours: 24)).isAfter(now);
+          }).toList();
           final seen = <String>{};
           final storyDocs = docs.where((d) {
             final name = (d.data()['username'] as String?) ?? 'user';
