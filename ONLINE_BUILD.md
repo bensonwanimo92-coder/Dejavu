@@ -1,14 +1,21 @@
-# De~javu cloud prototype build
+# De~javu Android release-mode build
 
-The GitHub Actions workflow creates Android scaffolding when absent, copies the Firebase Android configuration into the scaffold, configures the Google Services Gradle plugin and application ID (`com.dejavu.chat`), fetches Flutter packages, runs analysis as a non-blocking diagnostic, builds a debug APK, and uploads it as a 14-day artifact.
+The `De~javu Android APK Builds` GitHub Actions workflow creates the Android scaffold, configures Firebase and the package ID (`com.dejavu.chat`), adds camera/microphone/network permissions, restores Flutter sources, runs Dart analysis, and builds a release-mode APK. It uploads the artifact as `dejavu-release-apk` for 14 days.
 
-## Start the cloud build
-1. Upload this prepared source tree to a GitHub repository (or add the workflow to the existing De~javu repo).
-2. In GitHub, open **Actions** → **De~javu Android Prototype** → **Run workflow** (manual trigger), or push to `main`/`master`.
-3. Check the Build debug APK step and overall run result.
-4. On success, open the workflow run and download the **dejavu-debug-prototype** artifact.
+## Start and inspect the build
+1. Open GitHub → Actions → **De~javu Android APK Builds**.
+2. Select the run for `fix/core-messaging-contacts-media` (or the integration branch after merge).
+3. Wait for both the Android build and Firebase Functions type-check jobs.
+4. Download `dejavu-release-apk` only after the Android job and artifact upload succeed.
 
-The APK is debug-signed for prototype installation, not release-signed. No release keystore or passwords are included. Firebase configuration targets project `dejavu-94bc5` and Android package `com.dejavu.chat`.
+## Signing and upgrade safety
 
-### Offline queue recovery
-The chat screen attempts to drain the account-scoped durable outbox when opened, after connectivity changes, on app resume, and periodically (30 seconds). Failed messages remain in SQLite and use the existing backoff schedule. Device testing is still required to validate connectivity plugin behavior and Firebase permissions.
+A release-mode APK is not automatically signed with the same private key as an APK already installed on a phone. The current workflow does not have a verified existing upload keystore wired into it. Until the exact existing keystore and passwords are configured in GitHub Actions, treat generated APKs as test builds only; installing one may require uninstalling the current app and could risk local app data.
+
+Do not generate a replacement signing key for an upgrade. The original signing key must be recovered and used to sign the new APK if the new build is to update the installed app in place.
+
+Firebase configuration targets project `dejavu-94bc5` and Android package `com.dejavu.chat`. The workflow injects the Worker base URL through `DEJAVU_MEDIA_UPLOAD_URL`.
+
+## Offline queue and validation
+
+The modern chat screen drains its account-scoped durable outbox when opened, after connectivity changes, on app resume, and periodically. CI compilation does not prove Firestore permissions, two-account messaging, R2 upload/playback, QR camera access, or WebRTC calling. Those require the deployed Firebase/Cloudflare configuration and physical-device tests.
