@@ -30,7 +30,7 @@ service cloud.firestore {
         && request.resource.data.email == resource.data.email
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.keys().hasOnly([
-          'uid','username','displayName','bio','email','photoUrl','createdAt','updatedAt'
+          'uid','username','displayName','bio','email','photoUrl','createdAt','updatedAt','usernameUpdatedAt'
         ])
         && request.resource.data.updatedAt == request.time
         && validUsername(request.resource.data.username)
