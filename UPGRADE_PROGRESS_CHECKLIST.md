@@ -108,3 +108,33 @@ Status legend: [x] completed; [~] partial/source-only; [ ] outstanding
 - [~] Translation: settings UI and Firestore preference persistence exist, but no translation provider/API integration or translated-message flow exists. Do not describe this as a working translation engine.
 - [~] Design: navy/cyan/purple Material theme and animated tab transitions exist. Broader typography/spacing/accessibility/reduced-motion/systematic polish is incomplete and no device screenshot review was performed.
 - [ ] Backend/release validation: Firestore rules in this branch are not deployed or emulator-tested; R2 Worker is not deployed; Metered free TURN account/key and Worker deployment are pending; Android 15 device and two-device call tests are not performed.
+
+## Current core-upgrade audit — 2026-12-14
+
+Working branch: `fix/core-messaging-contacts-media`  
+Integration PR: [#7](https://github.com/bensonwanimo92-coder/Dejavu/pull/7) against `ui/mockup-replica`.
+
+### Implemented in this branch
+- [x] Added a persistent Contacts tab; username-added contacts are stored through the existing authenticated `addContactByUid` callable and can open a direct chat.
+- [x] Corrected Firestore conversation rules so `/conversations/{id}` is top-level, not accidentally nested under `/users/{uid}`.
+- [x] Kept the active app's direct chat path `/chats/{chatId}` and aligned call authorization with that actual path.
+- [x] Added member-scoped rules for conversation text/media messages, receipts and reactions.
+- [x] Aligned new account creation and profile updates with the exact Firestore fields/timestamps written by the active app.
+- [x] Changed the Settings profile route to use the R2-backed profile editor instead of saving a local device file path as a public photo URL.
+- [x] Changed R2 uploads to stream while the request is in progress and added bounded network timeouts.
+- [x] Added Moment expiry timestamps and hid expired Moments from Home, Moments and profile grids.
+- [x] Made the active chat respect the read-receipt preference.
+- [x] Corrected the Worker secret name in setup documentation to `FIREBASE_WEB_KEY`.
+- [x] Added a CI job to type-check Firebase Functions.
+
+### Release gates — not yet verified
+- [ ] Latest Android release build and Functions type-check must pass on the final branch head.
+- [ ] Deploy the updated Firestore rules and Firebase Functions to project `dejavu-94bc5`.
+- [ ] Verify username lookup, contact save and two-account messaging on two separate accounts.
+- [ ] Verify QR scanning and camera permission on a physical Android phone.
+- [ ] Verify R2 profile and Moment upload/playback on a second account.
+- [ ] Configure the approved free Metered Open Relay credentials in the Cloudflare Worker and verify audio/video calls on two physical devices and different networks.
+- [ ] Connect a production translation provider; the translation preference is not an active translation engine yet.
+- [ ] Confirm the existing Android release signing key is available before distributing an upgrade APK.
+
+A successful compile is not end-to-end proof. Do not mark the above runtime or deployment gates complete until evidence is available.
