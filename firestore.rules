@@ -64,7 +64,9 @@ service cloud.firestore {
         return signedIn() && resource.data.members is list
           && request.auth.uid in resource.data.members;
       }
-      allow get, list: if conversationMember();
+      allow get: if signedIn()
+        && (!exists(/databases/$(database)/documents/conversations/$(conversationId)) || conversationMember());
+      allow list: if conversationMember();
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['members','createdAt','updatedAt','type'])
         && request.resource.data.members is list
