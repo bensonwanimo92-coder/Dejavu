@@ -66,6 +66,21 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       final downloadUrl = await MediaStorageService().upload(
         file: file, contentType: 'image/jpeg', scope: 'profiles',
       );
+      // Persist the new URL immediately so leaving the editor cannot discard it.
+      final profileRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
+      final current = (await profileRef.get()).data() ?? <String, dynamic>{};
+      await profileRef.set({
+        'photoUrl': downloadUrl,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      await FirebaseFirestore.instance.collection('publicProfiles').doc(user.uid).set({
+        'uid': user.uid,
+        'username': current['username'] ?? '',
+        'displayName': current['displayName'] ?? '',
+        'bio': current['bio'] ?? '',
+        'photoUrl': downloadUrl,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
       if (!mounted) return;
       setState(() => photo = downloadUrl);
     } on FirebaseException catch (error) {

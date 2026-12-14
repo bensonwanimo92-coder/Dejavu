@@ -2,7 +2,7 @@ name: De~javu Android APK Builds
 on:
   workflow_dispatch:
   push:
-    branches: [main, upgrade/full-redesign, spark-client-only-rebuild, ui/mockup-replica, fix/core-messaging-contacts-media]
+    branches: [main, upgrade/full-redesign, spark-client-only-rebuild, ui/mockup-replica, fix/core-messaging-contacts-media, fix/contact-chat-upload-camera]
 concurrency:
   group: dejavu-android-${{ github.ref }}
   cancel-in-progress: true

@@ -93,7 +93,7 @@ class HomeFeedScreen extends StatelessWidget {
               builder: (context, value, _) => Column(mainAxisSize: MainAxisSize.min, children: [
                 LinearProgressIndicator(value: value),
                 const SizedBox(height: 10),
-                Text((value * 100).round().toString() + '%'),
+                Text(value >= 0.95 ? 'Bytes sent · finalizing on server…' : (value * 100).round().toString() + '%'),
               ]),
             ),
           ),

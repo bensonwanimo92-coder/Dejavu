@@ -29,8 +29,11 @@ String errorText(Object e) {
     if (['user-not-found','wrong-password','invalid-credential'].contains(e.code)) return 'Email or password is incorrect.';
     if (e.code == 'network-request-failed') return 'Network unavailable. Check your connection.';
   }
+  if (e is FirebaseFunctionsException) {
+    return 'De~javu server function failed (${e.code}): ${e.message ?? 'Check that Firebase Functions are deployed.'}';
+  }
   if (e is FirebaseException) {
-    if (e.code == 'permission-denied') return 'Permission denied. Publish the supplied Firestore rules.';
+    if (e.code == 'permission-denied') return 'Firestore denied this operation. Check the active collection path and deployed Firestore rules.';
     if (e.code == 'unavailable') return 'Firebase is temporarily unavailable. Try again when online.';
     return e.message ?? e.code;
   }
@@ -779,7 +782,7 @@ class _MomentsPageState extends State<MomentsPage>{
   @override void dispose(){text.dispose();super.dispose();}
   Future<void> post()async{
     final value=text.text.trim();if(value.isEmpty||posting)return;setState(() { posting=true; error=null; });
-    try{final uid=auth.currentUser!.uid;final user=await db.collection('users').doc(uid).get();await db.collection('moments').add({'userId':uid,'username':user.data()?['username']??'user','text':value,'type':'text','createdAt':FieldValue.serverTimestamp(),'likes':<String>[]});text.clear();}
+    try{final uid=auth.currentUser!.uid;final user=await db.collection('users').doc(uid).get();await db.collection('moments').add({'userId':uid,'username':user.data()?['username']??'user','text':value,'type':'text','createdAt':FieldValue.serverTimestamp(),'expiresAt':Timestamp.fromDate(DateTime.now().add(const Duration(hours:24))),'likes':<String>[]});text.clear();}
     catch(e){if(mounted)setState(()=>error=errorText(e));}finally{if(mounted)setState(()=>posting=false);}
   }
   @override Widget build(BuildContext context){
