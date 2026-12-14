@@ -13,16 +13,17 @@ class ProfileService {
     final bioText = (bio ?? '').trim();
     if (bioText.length > 160) throw ArgumentError('Bio is too long');
     final uid = _uid;
+    final current = await getMyProfile();
     await _db.collection('users').doc(uid).set({
       'displayName': name, 'bio': bioText,
       'updatedAt': FieldValue.serverTimestamp(),
-      'photoUrl': photoUrl ?? (await getMyProfile())?['photoUrl'] ?? '',
+      'photoUrl': photoUrl ?? current?['photoUrl'] ?? '',
     }, SetOptions(merge: true));
     final existing = await getMyProfile();
     await _db.collection('publicProfiles').doc(uid).set({
       'uid': uid, 'username': existing?['username'] ?? '',
       'displayName': name, 'bio': bioText,
-      if (photoUrl != null) 'photoUrl': photoUrl,
+      'photoUrl': photoUrl ?? existing?['photoUrl'] ?? '',
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }
