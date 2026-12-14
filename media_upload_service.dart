@@ -44,7 +44,7 @@ class MediaUploadService {
       await for (final chunk in file.openRead()) {
         request.sink.add(chunk);
         sent += chunk.length;
-        onProgress?.call(sent / size);
+        onProgress?.call((sent / size) * 0.95);
       }
       await request.sink.close();
       response = await responseFuture.timeout(const Duration(minutes: 3));
@@ -61,6 +61,7 @@ class MediaUploadService {
     final result = jsonDecode(body) as Map<String, dynamic>;
     final url = result['url'] as String?;
     if (url == null || url.isEmpty) throw StateError('Media server returned no public URL.');
+    onProgress?.call(1);
     return MediaUploadResult(id: id, url: url, contentType: contentType, bytes: size);
   }
 }
