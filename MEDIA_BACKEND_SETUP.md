@@ -13,13 +13,13 @@ Firebase Cloud Storage access is unavailable while the Firebase project remains 
    ```
 5. Set the Firebase Web API key as a Worker secret (use the API key already registered to Firebase project `dejavu-94bc5`; do not commit it):
    ```sh
-   npx wrangler secret put FIREBASE_WEB_API_KEY
+   npx wrangler secret put FIREBASE_WEB_KEY
    ```
 6. Confirm the deployed Worker URL is available. Upload requests must include a valid Firebase ID token and use `POST /upload`.
 
 ## Wire the Android build to the Worker
 - In GitHub repository Settings → Secrets and variables → Actions → Variables, create `DEJAVU_MEDIA_UPLOAD_URL` with the Worker base URL, e.g. `https://your-worker.your-account.workers.dev` (no `/upload` suffix).
-- Run the `De~javu Android APK Builds` workflow on `upgrade/full-redesign`.
+- Run the `De~javu Android APK Builds` workflow on the active upgrade branch; the workflow injects the Worker URL through `DEJAVU_MEDIA_UPLOAD_URL`.
 - Profile photos are capped at 5 MB; Moments photos/videos are capped at 30 MB. The Worker checks Firebase authentication, owner-scopes object paths and enforces media type/size limits.
 
 ## Audio/video calls
