@@ -782,7 +782,7 @@ class _MomentsPageState extends State<MomentsPage>{
   @override void dispose(){text.dispose();super.dispose();}
   Future<void> post()async{
     final value=text.text.trim();if(value.isEmpty||posting)return;setState(() { posting=true; error=null; });
-    try{final uid=auth.currentUser!.uid;final user=await db.collection('users').doc(uid).get();await db.collection('moments').add({'userId':uid,'username':user.data()?['username']??'user','text':value,'type':'text','createdAt':FieldValue.serverTimestamp(),'likes':<String>[]});text.clear();}
+    try{final uid=auth.currentUser!.uid;final user=await db.collection('users').doc(uid).get();await db.collection('moments').add({'userId':uid,'username':user.data()?['username']??'user','text':value,'type':'text','createdAt':FieldValue.serverTimestamp(),'expiresAt':Timestamp.fromDate(DateTime.now().add(const Duration(hours:24))),'likes':<String>[]});text.clear();}
     catch(e){if(mounted)setState(()=>error=errorText(e));}finally{if(mounted)setState(()=>posting=false);}
   }
   @override Widget build(BuildContext context){
