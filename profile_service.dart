@@ -15,7 +15,8 @@ class ProfileService {
     final uid = _uid;
     await _db.collection('users').doc(uid).set({
       'displayName': name, 'bio': bioText,
-      if (photoUrl != null) 'photoUrl': photoUrl,
+      'updatedAt': FieldValue.serverTimestamp(),
+      'photoUrl': photoUrl ?? (await getMyProfile())?['photoUrl'] ?? '',
     }, SetOptions(merge: true));
     final existing = await getMyProfile();
     await _db.collection('publicProfiles').doc(uid).set({
@@ -53,13 +54,23 @@ class ProfileService {
         throw StateError('Username changes are not yet supported.');
       }
       if (!nameSnap.exists) tx.set(nameRef, {'uid': uid, 'username': normalized, 'createdAt': FieldValue.serverTimestamp()});
-      tx.set(userRef, {'username': normalized, 'usernameUpdatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
       final userData = userSnap.data() ?? <String, dynamic>{};
+      tx.set(userRef, {
+        'uid': uid,
+        'username': normalized,
+        'usernameUpdatedAt': FieldValue.serverTimestamp(),
+        'displayName': userData['displayName'] ?? '',
+        'bio': userData['bio'] ?? '',
+        'email': userData['email'] ?? FirebaseAuth.instance.currentUser?.email ?? '',
+        'photoUrl': userData['photoUrl'] ?? '',
+        'createdAt': userData['createdAt'] ?? FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
       tx.set(publicRef, {
         'uid': uid, 'username': normalized,
         'displayName': userData['displayName'] ?? '',
         'bio': userData['bio'] ?? '',
-        if (userData['photoUrl'] != null) 'photoUrl': userData['photoUrl'],
+        'photoUrl': userData['photoUrl'] ?? '',
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     });
