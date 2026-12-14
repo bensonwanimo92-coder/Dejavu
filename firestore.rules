@@ -422,9 +422,9 @@ service cloud.firestore {
           'media','status','createdAt','updatedAt'
         ])
         && request.resource.data.conversationId is string
-        && exists(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId))
-        && request.auth.uid in get(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)).data.members
-        && request.resource.data.calleeUid in get(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)).data.members
+        && exists(/databases/$(database)/documents/chats/$(request.resource.data.conversationId))
+        && request.auth.uid in get(/databases/$(database)/documents/chats/$(request.resource.data.conversationId)).data.members
+        && request.resource.data.calleeUid in get(/databases/$(database)/documents/chats/$(request.resource.data.conversationId)).data.members
         && request.resource.data.callerUid == request.auth.uid
         && request.resource.data.calleeUid is string
         && request.resource.data.calleeUid != request.auth.uid
