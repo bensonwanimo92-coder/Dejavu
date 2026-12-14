@@ -16,7 +16,7 @@ service cloud.firestore {
       allow list: if false;
       allow create: if owns(uid)
         && request.resource.data.keys().hasOnly([
-          'uid','username','displayName','bio','email','photoUrl','createdAt'
+          'uid','username','displayName','bio','email','photoUrl','createdAt','updatedAt','usernameUpdatedAt'
         ])
         && request.resource.data.uid == uid
         && validUsername(request.resource.data.username)
@@ -24,13 +24,15 @@ service cloud.firestore {
         && request.resource.data.bio is string
         && request.resource.data.email is string
         && request.resource.data.photoUrl is string
-        && request.resource.data.createdAt == request.time;
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.usernameUpdatedAt == request.time;
       allow update: if owns(uid)
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.email == resource.data.email
         && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.keys().hasOnly([
-          'uid','username','displayName','bio','email','photoUrl','createdAt','updatedAt','usernameUpdatedAt'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'username','displayName','bio','photoUrl','updatedAt','usernameUpdatedAt'
         ])
         && request.resource.data.updatedAt == request.time
         && validUsername(request.resource.data.username)
