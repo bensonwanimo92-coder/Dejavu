@@ -57,110 +57,7 @@ service cloud.firestore {
           && (!('aliasUpdatedAt' in request.resource.data) || request.resource.data.aliasUpdatedAt == request.time);
         allow delete: if owns(uid);
       }
-      // Direct and group conversations are the canonical chat path used by the app.
-    // Every client read/write is constrained to authenticated conversation members.
-    match /conversations/{conversationId} {
-      function conversationMember() {
-        return signedIn() && resource.data.members is list
-          && request.auth.uid in resource.data.members;
-      }
-      allow get: if signedIn()
-        && (!exists(/databases/$(database)/documents/conversations/$(conversationId)) || conversationMember());
-      allow list: if conversationMember();
-      allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['members','createdAt','updatedAt','type'])
-        && request.resource.data.members is list
-        && request.resource.data.members.size() == 2
-        && request.auth.uid in request.resource.data.members
-        && request.resource.data.type == 'direct'
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time;
-      allow update: if conversationMember()
-        && request.resource.data.members == resource.data.members
-        && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'lastMessage','lastSenderId','updatedAt'
-        ])
-        && request.resource.data.lastMessage is string
-        && request.resource.data.lastMessage.size() <= 4000
-        && request.resource.data.lastSenderId == request.auth.uid
-        && request.resource.data.updatedAt == request.time;
-      allow delete: if false;
 
-      match /messages/{messageId} {
-        function parentMember() {
-          return signedIn()
-            && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.members;
-        }
-        allow get, list: if parentMember();
-        allow create: if parentMember()
-          && request.resource.data.senderId == request.auth.uid
-          && request.resource.data.createdAt == request.time
-          && (
-            (request.resource.data.keys().hasAll(['senderId','text','createdAt'])
-              && request.resource.data.text is string
-              && request.resource.data.text.size() > 0
-              && request.resource.data.text.size() <= 4000
-              && request.resource.data.keys().hasOnly([
-                'senderId','text','createdAt','status','replyToId','replyToText'
-              ]))
-            ||
-            (request.resource.data.keys().hasAll([
-                'id','senderId','kind','mediaId','mediaUrl','mediaType',
-                'mediaBytes','caption','createdAt','editedAt','deleted','deliveryState'
-              ])
-              && request.resource.data.kind == 'media'
-              && request.resource.data.mediaUrl is string
-              && request.resource.data.mediaUrl.matches('^https://')
-              && request.resource.data.mediaUrl.size() <= 2048
-              && request.resource.data.mediaType is string
-              && request.resource.data.mediaBytes is int
-              && request.resource.data.mediaBytes > 0
-              && request.resource.data.mediaBytes <= 40 * 1024 * 1024
-              && request.resource.data.caption is string
-              && request.resource.data.caption.size() <= 4000
-              && request.resource.data.deleted == false
-              && request.resource.data.keys().hasOnly([
-                'id','senderId','kind','mediaId','mediaUrl','mediaType',
-                'mediaBytes','caption','createdAt','editedAt','deleted','deliveryState'
-              ]))
-          );
-        allow update: if parentMember()
-          && resource.data.senderId == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'text','pinned','pinnedBy','pinnedAt'
-          ])
-          && (!('text' in request.resource.data)
-              || (request.resource.data.text is string
-                  && request.resource.data.text.size() > 0
-                  && request.resource.data.text.size() <= 4000));
-        allow delete: if parentMember() && resource.data.senderId == request.auth.uid;
-
-        match /receipts/{receiptUid} {
-          allow get, list: if parentMember();
-          allow create, update: if parentMember()
-            && receiptUid == request.auth.uid
-            && request.resource.data.keys().hasOnly(['uid','state','updatedAt'])
-            && request.resource.data.uid == request.auth.uid
-            && request.resource.data.state in ['delivered','read']
-            && request.resource.data.updatedAt == request.time
-            && (!exists(/databases/$(database)/documents/conversations/$(conversationId)/messages/$(messageId)/receipts/$(receiptUid))
-                || get(/databases/$(database)/documents/conversations/$(conversationId)/messages/$(messageId)/receipts/$(receiptUid)).data.state != 'read'
-                || request.resource.data.state == 'read');
-          allow delete: if false;
-        }
-        match /reactions/{reactionUid} {
-          allow get, list: if parentMember();
-          allow create, update: if parentMember()
-            && reactionUid == request.auth.uid
-            && request.resource.data.keys().hasOnly(['uid','emoji','createdAt'])
-            && request.resource.data.uid == request.auth.uid
-            && request.resource.data.emoji in ['👍','❤️','😂','😮','😢','🙏','🔥','🎉']
-            && request.resource.data.createdAt == request.time;
-          allow delete: if parentMember() && reactionUid == request.auth.uid;
-        }
-      }
-    }
 
     match /chats/{chatId} {
         allow get, list: if owns(uid);
@@ -172,6 +69,112 @@ service cloud.firestore {
           && request.resource.data.conversationId is string;
         allow delete: if owns(uid);
       }
+    }
+
+    // Canonical conversation path used by the group/conversation services.
+    // Direct and group conversations are the canonical chat path used by the app.
+    // Every client read/write is constrained to authenticated conversation members.
+    match /conversations/{conversationId} {
+    function conversationMember() {
+      return signedIn() && resource.data.members is list
+        && request.auth.uid in resource.data.members;
+    }
+    allow get: if signedIn()
+      && (!exists(/databases/$(database)/documents/conversations/$(conversationId)) || conversationMember());
+    allow list: if conversationMember();
+    allow create: if signedIn()
+      && request.resource.data.keys().hasOnly(['members','createdAt','updatedAt','type'])
+      && request.resource.data.members is list
+      && request.resource.data.members.size() == 2
+      && request.auth.uid in request.resource.data.members
+      && request.resource.data.type == 'direct'
+      && request.resource.data.createdAt == request.time
+      && request.resource.data.updatedAt == request.time;
+    allow update: if conversationMember()
+      && request.resource.data.members == resource.data.members
+      && request.resource.data.createdAt == resource.data.createdAt
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+        'lastMessage','lastSenderId','updatedAt'
+      ])
+      && request.resource.data.lastMessage is string
+      && request.resource.data.lastMessage.size() <= 4000
+      && request.resource.data.lastSenderId == request.auth.uid
+      && request.resource.data.updatedAt == request.time;
+    allow delete: if false;
+
+    match /messages/{messageId} {
+      function parentMember() {
+        return signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.members;
+      }
+      allow get, list: if parentMember();
+      allow create: if parentMember()
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && (
+          (request.resource.data.keys().hasAll(['senderId','text','createdAt'])
+            && request.resource.data.text is string
+            && request.resource.data.text.size() > 0
+            && request.resource.data.text.size() <= 4000
+            && request.resource.data.keys().hasOnly([
+              'senderId','text','createdAt','status','replyToId','replyToText'
+            ]))
+          ||
+          (request.resource.data.keys().hasAll([
+              'id','senderId','kind','mediaId','mediaUrl','mediaType',
+              'mediaBytes','caption','createdAt','editedAt','deleted','deliveryState'
+            ])
+            && request.resource.data.kind == 'media'
+            && request.resource.data.mediaUrl is string
+            && request.resource.data.mediaUrl.matches('^https://')
+            && request.resource.data.mediaUrl.size() <= 2048
+            && request.resource.data.mediaType is string
+            && request.resource.data.mediaBytes is int
+            && request.resource.data.mediaBytes > 0
+            && request.resource.data.mediaBytes <= 40 * 1024 * 1024
+            && request.resource.data.caption is string
+            && request.resource.data.caption.size() <= 4000
+            && request.resource.data.deleted == false
+            && request.resource.data.keys().hasOnly([
+              'id','senderId','kind','mediaId','mediaUrl','mediaType',
+              'mediaBytes','caption','createdAt','editedAt','deleted','deliveryState'
+            ]))
+        );
+      allow update: if parentMember()
+        && resource.data.senderId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'text','pinned','pinnedBy','pinnedAt'
+        ])
+        && (!('text' in request.resource.data)
+            || (request.resource.data.text is string
+                && request.resource.data.text.size() > 0
+                && request.resource.data.text.size() <= 4000));
+      allow delete: if parentMember() && resource.data.senderId == request.auth.uid;
+
+      match /receipts/{receiptUid} {
+        allow get, list: if parentMember();
+        allow create, update: if parentMember()
+          && receiptUid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid','state','updatedAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.state in ['delivered','read']
+          && request.resource.data.updatedAt == request.time
+          && (!exists(/databases/$(database)/documents/conversations/$(conversationId)/messages/$(messageId)/receipts/$(receiptUid))
+              || get(/databases/$(database)/documents/conversations/$(conversationId)/messages/$(messageId)/receipts/$(receiptUid)).data.state != 'read'
+              || request.resource.data.state == 'read');
+        allow delete: if false;
+      }
+      match /reactions/{reactionUid} {
+        allow get, list: if parentMember();
+        allow create, update: if parentMember()
+          && reactionUid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid','emoji','createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.emoji in ['👍','❤️','😂','😮','😢','🙏','🔥','🎉']
+          && request.resource.data.createdAt == request.time;
+        allow delete: if parentMember() && reactionUid == request.auth.uid;
+      }
+    }
     }
 
     // Public, deliberately email-free directory used by username search.
