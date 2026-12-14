@@ -29,8 +29,11 @@ String errorText(Object e) {
     if (['user-not-found','wrong-password','invalid-credential'].contains(e.code)) return 'Email or password is incorrect.';
     if (e.code == 'network-request-failed') return 'Network unavailable. Check your connection.';
   }
+  if (e is FirebaseFunctionsException) {
+    return 'De~javu server function failed (${e.code}): ${e.message ?? 'Check that Firebase Functions are deployed.'}';
+  }
   if (e is FirebaseException) {
-    if (e.code == 'permission-denied') return 'Permission denied. Publish the supplied Firestore rules.';
+    if (e.code == 'permission-denied') return 'Firestore denied this operation. Check the active collection path and deployed Firestore rules.';
     if (e.code == 'unavailable') return 'Firebase is temporarily unavailable. Try again when online.';
     return e.message ?? e.code;
   }
