@@ -687,6 +687,13 @@ class _ChatPageState extends State<ChatPage>{
         .collection('messages').snapshots().listen((snapshot) async {
       final uid = auth.currentUser?.uid;
       if (uid == null) return;
+      try {
+        final preferences = await db.collection('users').doc(uid)
+            .collection('settings').doc('preferences').get();
+        if (preferences.data()?['readReceipts'] == false) return;
+      } catch (_) {
+        // Keep the default read-receipt behavior if preferences cannot be read.
+      }
       final unread = snapshot.docs.where((doc) {
         final data = doc.data();
         return data['senderId'] != uid && data['isRead'] == false;
