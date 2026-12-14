@@ -18,4 +18,4 @@ Firebase configuration targets project `dejavu-94bc5` and Android package `com.d
 
 ## Offline queue and validation
 
-The modern chat screen drains its account-scoped durable outbox when opened, after connectivity changes, on app resume, and periodically. CI compilation does not prove Firestore permissions, two-account messaging, R2 upload/playback, QR camera access, or WebRTC calling. Those require the deployed Firebase/Cloudflare configuration and physical-device tests.
+The active direct-chat screen sends through Firestore with retry/backoff. A separate conversation-based chat screen contains the durable outbox and media/voice-note flow; it is not yet the active direct-chat route. CI compilation does not prove Firestore permissions, two-account messaging, R2 upload/playback, QR camera access, or WebRTC calling. Those require the deployed Firebase/Cloudflare configuration and physical-device tests.
