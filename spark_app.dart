@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -225,6 +226,7 @@ class _MainPageState extends State<MainPage> {
     );
     if (result == null || !mounted) return;
     try {
+      await FirebaseFunctions.instance.httpsCallable('addContactByUid').call({'contactUid': result['uid']});
       final id = await createOrGetChat(result);
       if (!mounted) return;
       Navigator.push(context, MaterialPageRoute(
@@ -260,6 +262,7 @@ class _MainPageState extends State<MainPage> {
     final pages = [
       const HomeFeedScreen(),
       ChatsPage(onAdd: findContact),
+      ContactsPage(onAdd: findContact),
       const ChannelsScreen(),
       ProfileScreen(onSettings: openSettings, onEditProfile: editProfile),
     ];
@@ -322,6 +325,11 @@ class _MainPageState extends State<MainPage> {
             icon: Icon(Icons.chat_bubble_outline),
             selectedIcon: Icon(Icons.chat_bubble, color: Color(0xFF673DE6)),
             label: 'Chats',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.contacts_outlined),
+            selectedIcon: Icon(Icons.contacts, color: Color(0xFF673DE6)),
+            label: 'Contacts',
           ),
           NavigationDestination(
             icon: Icon(Icons.auto_awesome_mosaic_outlined),
@@ -527,6 +535,96 @@ class _ChatsPageState extends State<ChatsPage> {
         onTap: () => Navigator.push(context, MaterialPageRoute(
           builder: (_) => ChatPage(chatId: doc.id, otherUid: other, username: name),
         )),
+      ),
+    );
+  }
+}
+
+class ContactsPage extends StatelessWidget {
+  const ContactsPage({super.key, required this.onAdd});
+  final VoidCallback onAdd;
+
+  Future<void> _openContact(BuildContext context, String uid, String username) async {
+    try {
+      final id = await createOrGetChat({'uid': uid, 'username': username});
+      if (!context.mounted) return;
+      await Navigator.push(context, MaterialPageRoute(
+        builder: (_) => ChatPage(chatId: id, otherUid: uid, username: username),
+      ));
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(errorText(error))),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = auth.currentUser?.uid;
+    if (uid == null) return const Center(child: Text('Sign in to view contacts.'));
+    final contacts = db.collection('users').doc(uid).collection('contacts')
+        .orderBy('addedAt', descending: true).snapshots();
+    return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: onAdd,
+        backgroundColor: cyan,
+        foregroundColor: navy,
+        icon: const Icon(Icons.person_add_alt_1),
+        label: const Text('Add contact'),
+      ),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: contacts,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return InlineError(message: errorText(snapshot.error!));
+          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: cyan));
+          final docs = snapshot.data!.docs;
+          if (docs.isEmpty) {
+            return EmptyState(
+              icon: Icons.contacts_outlined,
+              title: 'Your contacts will appear here',
+              subtitle: 'Add someone by username or scan their De~javu QR code.',
+              action: FilledButton.icon(onPressed: onAdd,
+                icon: const Icon(Icons.person_add_alt_1), label: const Text('Find people')),
+            );
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 100),
+            itemCount: docs.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 6),
+            itemBuilder: (context, index) {
+              final contact = docs[index].data();
+              final contactUid = contact['uid'] as String? ?? docs[index].id;
+              final username = contact['username'] as String? ??
+                  contact['lastKnownUsername'] as String? ?? 'user';
+              return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                future: db.collection('publicProfiles').doc(contactUid).get(),
+                builder: (context, profileSnapshot) {
+                  final profile = profileSnapshot.data?.data() ?? const <String, dynamic>{};
+                  final display = (profile['displayName'] as String?)?.trim();
+                  final title = display != null && display.isNotEmpty ? display : '@$username';
+                  final photo = profile['photoUrl'] as String? ?? '';
+                  return Card(
+                    color: Colors.white,
+                    child: ListTile(
+                      leading: CircleAvatar(
+                        backgroundImage: photo.startsWith('https://') ? NetworkImage(photo) : null,
+                        child: photo.startsWith('https://') ? null : Text(
+                          username.isEmpty ? '?' : username[0].toUpperCase(),
+                          style: const TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text('@$username'),
+                      trailing: const Icon(Icons.chat_bubble_outline, color: Color(0xFF673DE6)),
+                      onTap: () => _openContact(context, contactUid, username),
+                    ),
+                  );
+                },
+              );
+            },
+          );
+        },
       ),
     );
   }
