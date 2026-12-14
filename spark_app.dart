@@ -879,90 +879,206 @@ class CallsPage extends StatelessWidget {
   }
 }
 
-class SettingsPage extends StatefulWidget{const SettingsPage({super.key});@override State<SettingsPage> createState()=>_SettingsPageState();}
-class _SettingsPageState extends State<SettingsPage>{
-  final display=TextEditingController(),username=TextEditingController(),bio=TextEditingController();
-  String email='',photo='',audience='Everyone';bool loaded=false,saving=false,receipts=true,typing=true,translations=false;
-  DocumentReference<Map<String,dynamic>> get userRef=>db.collection('users').doc(auth.currentUser!.uid);
-  DocumentReference<Map<String,dynamic>> get prefsRef=>userRef.collection('settings').doc('preferences');
-  @override void initState(){super.initState();load();}
-  @override void dispose(){display.dispose();username.dispose();bio.dispose();super.dispose();}
-  Future<void> load()async{
-    try{final u=await userRef.get(),p=await prefsRef.get();final d=u.data()??{},v=p.data()??{};display.text=d['displayName']??'';username.text=d['username']??'';bio.text=d['bio']??'';email=d['email']??auth.currentUser?.email??'';photo=d['photoUrl']??'';receipts=v['readReceipts']??true;typing=v['typingIndicators']??true;translations=v['translations']??false;audience=v['momentsAudience']??'Everyone';}
-    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(errorText(e))));}
-    finally{if(mounted)setState(()=>loaded=true);}
+class SettingsPage extends StatefulWidget {
+  const SettingsPage({super.key});
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  bool loaded = false, saving = false, receipts = true;
+  DocumentReference<Map<String, dynamic>> get prefsRef =>
+      db.collection('users').doc(auth.currentUser!.uid)
+          .collection('settings').doc('preferences');
+
+  @override
+  void initState() {
+    super.initState();
+    load();
   }
-  Future<void> pickPhoto()async{try{final f=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:80,maxWidth:1200);if(f!=null)setState(()=>photo=f.path);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(errorText(e))));}}
-  Future<void> saveProfile()async{
-    final uid=auth.currentUser!.uid,name=cleanUsername(username.text);if(!validUsername(name)){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter a valid username.')));return;}
-    setState(()=>saving=true);
-    try{final newRef=db.collection('usernames').doc(name);final publicRef=db.collection('publicProfiles').doc(uid);await db.runTransaction((tx)async{
-      final current=await tx.get(userRef);
-      final old=current.data()?['username']??'';
-      DocumentSnapshot<Map<String,dynamic>>? oldDoc;
-      DocumentReference<Map<String,dynamic>>? oldRef;
-      if(old.toString().isNotEmpty && old!=name){
-        oldRef=db.collection('usernames').doc(old.toString());
-        oldDoc=await tx.get(oldRef);
+
+  Future<void> load() async {
+    try {
+      final snapshot = await prefsRef.get();
+      receipts = snapshot.data()?['readReceipts'] as bool? ?? true;
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(errorText(error))),
+        );
       }
-      if(old!=name){
-        final taken=await tx.get(newRef);
-        if(taken.exists&&taken.data()?['uid']!=uid)throw StateError('That username is already taken.');
-        tx.set(newRef,{'uid':uid,'username':name,'createdAt':FieldValue.serverTimestamp()});
-        if(oldDoc!=null&&oldDoc.exists&&oldDoc.data()?['uid']==uid)tx.delete(oldRef!);
+    } finally {
+      if (mounted) setState(() => loaded = true);
+    }
+  }
+
+  Future<void> saveReceipts(bool value) async {
+    setState(() { receipts = value; saving = true; });
+    try {
+      await prefsRef.set({
+        'readReceipts': value,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (error) {
+      if (mounted) {
+        setState(() => receipts = !value);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save read-receipt setting: ${errorText(error)}')),
+        );
       }
-      tx.update(userRef,{'username':name,'displayName':display.text.trim(),'bio':bio.text.trim(),'photoUrl':photo});
-      tx.set(publicRef,{'uid':uid,'username':name,'displayName':display.text.trim(),'bio':bio.text.trim(),'photoUrl':photo,'updatedAt':FieldValue.serverTimestamp()});
-    });if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Profile changes saved.')));}
-    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(errorText(e))));}
-    finally{if(mounted)setState(()=>saving=false);}
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
   }
-  Future<void> savePrefs()async{try{await prefsRef.set({'readReceipts':receipts,'typingIndicators':typing,'momentsAudience':audience,'translations':translations,'updatedAt':FieldValue.serverTimestamp()},SetOptions(merge:true));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(errorText(e))));}}
-  Future<void> resetPassword()async{try{await auth.sendPasswordResetEmail(email:auth.currentUser!.email!);if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Password reset email sent.')));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(errorText(e))));}}
-  Future<void> deleteAccount()async{
-    final pass=TextEditingController();final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Delete Account'),content:TextField(controller:pass,obscureText:true,decoration:const InputDecoration(labelText:'Current password')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,pass.text.isNotEmpty),child:const Text('Delete'))]));
-    if(yes!=true){pass.dispose();return;}
-    try{final user=auth.currentUser!;await user.reauthenticateWithCredential(EmailAuthProvider.credential(email:user.email!,password:pass.text));final d=await userRef.get(),name=d.data()?['username']??'';final b=db.batch();b.delete(userRef);b.delete(db.collection('publicProfiles').doc(user.uid));if(name.toString().isNotEmpty)b.delete(db.collection('usernames').doc(name));await b.commit();await user.delete();}
-    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(errorText(e))));}
-    finally{pass.dispose();}
+
+  Future<void> resetPassword() async {
+    final email = auth.currentUser?.email;
+    if (email == null || email.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This account has no email address for password reset.')),
+      );
+      return;
+    }
+    try {
+      await auth.sendPasswordResetEmail(email: email);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Password reset email sent.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(errorText(error))),
+        );
+      }
+    }
   }
-  @override Widget build(BuildContext context){
-    if(!loaded)return const Center(child:CircularProgressIndicator(color:cyan));
-    return ListView(padding:const EdgeInsets.fromLTRB(12,8,12,28),children:[
-      SizedBox(width:double.infinity,child:FilledButton.icon(
-        onPressed:()=>showDialog<void>(context:context,builder:(c)=>AlertDialog(
-          title:const Text('De~javu Pro'),
-          content:const Text('Pro coming soon'),
-          actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('Close'))],
-        )),
-        icon:const Icon(Icons.workspace_premium_outlined),
-        label:const Text('Go Pro'),
-      )),
-      Card(child:Padding(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        const Text('Profile',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
-        Center(child:Column(children:[Avatar(path:photo,radius:40),TextButton.icon(onPressed:pickPhoto,icon:const Icon(Icons.photo_camera_outlined),label:const Text('Change Profile Picture'))])),
-        TextField(controller:username,decoration:const InputDecoration(labelText:'Username',prefixText:'@')),const SizedBox(height:9),
-        TextField(controller:display,decoration:const InputDecoration(labelText:'Display name')),const SizedBox(height:9),
-        TextField(controller:bio,maxLength:160,maxLines:3,decoration:const InputDecoration(labelText:'Bio')),const SizedBox(height:9),
-        TextField(readOnly:true,controller:TextEditingController(text:email),decoration:const InputDecoration(labelText:'Email')),
-        const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(onPressed:saving?null:saveProfile,child:Text(saving?'Saving…':'Save Changes'))),
-      ]))),
-      Card(child:Column(children:[
-        const ListTile(title:Text('App Settings',style:TextStyle(fontWeight:FontWeight.bold))),
-        SwitchListTile(title:const Text('Read receipts'),value:receipts,onChanged:(v){setState(()=>receipts=v);savePrefs();}),
-        SwitchListTile(title:const Text('Typing indicators'),value:typing,onChanged:(v){setState(()=>typing=v);savePrefs();}),
-        ListTile(title:const Text('Moments audience'),trailing:DropdownButton<String>(value:audience,items:const ['Everyone','Contacts','Only Me'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null){setState(()=>audience=v);savePrefs();}})),
-        SwitchListTile(title:const Text('Translations'),subtitle:const Text('Preference saved; no translation provider is connected.'),value:translations,onChanged:(v){setState(()=>translations=v);savePrefs();}),
-      ])),
-      Card(child:Column(children:[
-        const ListTile(title:Text('Security',style:TextStyle(fontWeight:FontWeight.bold))),
-        const ListTile(leading:Icon(Icons.password),title:Text('Password'),subtitle:Text('••••••••')),
-        ListTile(leading:const Icon(Icons.lock_reset),title:const Text('Change Password'),onTap:resetPassword),
-        ListTile(leading:const Icon(Icons.delete_forever,color:Colors.redAccent),title:const Text('Delete Account',style:TextStyle(color:Colors.redAccent)),onTap:deleteAccount),
-      ])),
-      const Card(child:Column(children:[ListTile(title:Text('About',style:TextStyle(fontWeight:FontWeight.bold))),ListTile(leading:Icon(Icons.info_outline),title:Text('De~javu'),subtitle:Text('Version 1.0.0 · Made with ♥'))])),
-      TextButton.icon(onPressed:()=>auth.signOut(),icon:const Icon(Icons.logout),label:const Text('Logout')),
-    ]);
+
+  Future<void> deleteAccount() async {
+    final user = auth.currentUser;
+    if (user == null) return;
+    final password = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete account'),
+        content: TextField(
+          controller: password,
+          obscureText: true,
+          decoration: const InputDecoration(labelText: 'Current password'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, password.text.isNotEmpty),
+            child: const Text('Delete account'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) {
+      password.dispose();
+      return;
+    }
+    try {
+      await user.reauthenticateWithCredential(
+        EmailAuthProvider.credential(email: user.email!, password: password.text),
+      );
+      final profile = await db.collection('users').doc(user.uid).get();
+      final username = profile.data()?['username'] as String? ?? '';
+      final batch = db.batch();
+      batch.delete(db.collection('users').doc(user.uid));
+      batch.delete(db.collection('publicProfiles').doc(user.uid));
+      if (username.isNotEmpty) batch.delete(db.collection('usernames').doc(username));
+      await batch.commit();
+      await user.delete();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Account deletion failed: ${errorText(error)}')),
+        );
+      }
+    } finally {
+      password.dispose();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!loaded) {
+      return const Center(child: CircularProgressIndicator(color: cyan));
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 28),
+      children: [
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.person_outline, color: cyan),
+            title: const Text('Profile'),
+            subtitle: const Text('Edit your display name, bio and profile photo'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ProfileEditorScreen()),
+            ),
+          ),
+        ),
+        Card(
+          child: Column(children: [
+            const ListTile(
+              title: Text('Privacy', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+            SwitchListTile(
+              title: const Text('Read receipts'),
+              subtitle: const Text('Let contacts know when you have read their messages'),
+              value: receipts,
+              onChanged: saving ? null : saveReceipts,
+            ),
+            if (saving) const LinearProgressIndicator(),
+          ]),
+        ),
+        const Card(
+          child: ListTile(
+            leading: Icon(Icons.translate),
+            title: Text('Automatic translation'),
+            subtitle: Text('Not active yet: a translation provider has not been connected.'),
+          ),
+        ),
+        Card(
+          child: Column(children: [
+            const ListTile(
+              title: Text('Security', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.lock_reset),
+              title: const Text('Reset password'),
+              onTap: resetPassword,
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_forever, color: Colors.redAccent),
+              title: const Text('Delete account', style: TextStyle(color: Colors.redAccent)),
+              onTap: deleteAccount,
+            ),
+          ]),
+        ),
+        const Card(
+          child: ListTile(
+            leading: Icon(Icons.info_outline),
+            title: Text('About De~javu'),
+            subtitle: Text('De~javu · Built to keep people connected'),
+          ),
+        ),
+        TextButton.icon(
+          onPressed: () => auth.signOut(),
+          icon: const Icon(Icons.logout),
+          label: const Text('Log out'),
+        ),
+      ],
+    );
   }
 }
 
