@@ -17,7 +17,7 @@ class MomentsScreen extends StatelessWidget {
         title: const Text('Write a moment'),
         content: TextField(
           controller: controller,
-          maxLength: 600,
+          maxLength: 500,
           maxLines: 5,
           decoration: const InputDecoration(hintText: 'Share what is happening…'),
         ),
@@ -44,7 +44,7 @@ class MomentsScreen extends StatelessWidget {
           decoration: const InputDecoration(hintText: 'Add a little context (optional)'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Skip')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, ''), child: const Text('Skip')),
           FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Continue')),
         ],
       ),
