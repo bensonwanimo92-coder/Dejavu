@@ -246,7 +246,7 @@ class _MomentViewerState extends State<_MomentViewer> {
 
   @override
   Widget build(BuildContext context) {
-    final kind = widget.data['kind'] as String? ?? 'text';
+    final kind = widget.data['type'] as String? ?? 'text';
     final caption = widget.data['text'] as String? ?? '';
     final url = widget.data['mediaUrl'] as String?;
     final video = _video;
