@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 const _qrPurple = Color(0xFF673DE6);
 
@@ -137,6 +138,8 @@ class _Scanner extends StatefulWidget {
 class _ScannerState extends State<_Scanner> {
   late final MobileScannerController _controller;
   bool _done = false;
+  bool _permissionReady = false;
+  bool _permissionDenied = false;
 
   @override
   void initState() {
@@ -147,7 +150,25 @@ class _ScannerState extends State<_Scanner> {
       formats: const [BarcodeFormat.qrCode],
       torchEnabled: false,
       returnImage: false,
+      autoStart: false,
     );
+    _requestCameraPermission();
+  }
+
+  Future<void> _requestCameraPermission() async {
+    var status = await Permission.camera.status;
+    if (!status.isGranted) status = await Permission.camera.request();
+    if (!mounted) return;
+    if (status.isGranted) {
+      try {
+        await _controller.start();
+        if (mounted) setState(() { _permissionReady = true; _permissionDenied = false; });
+      } catch (_) {
+        if (mounted) setState(() { _permissionReady = false; _permissionDenied = true; });
+      }
+    } else {
+      setState(() { _permissionReady = false; _permissionDenied = true; });
+    }
   }
 
   @override
@@ -184,7 +205,18 @@ class _ScannerState extends State<_Scanner> {
           icon: const Icon(Icons.cameraswitch)),
       ],
     ),
-    body: Stack(fit: StackFit.expand, children: [
+    body: !_permissionReady
+      ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(_permissionDenied ? Icons.no_photography_outlined : Icons.camera_alt_outlined, size: 52),
+          const SizedBox(height: 12),
+          Text(_permissionDenied ? 'Camera permission is required to scan contacts.' : 'Preparing camera…', textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          if (_permissionDenied) ...[
+            FilledButton(onPressed: _requestCameraPermission, child: const Text('Try permission again')),
+            TextButton(onPressed: openAppSettings, child: const Text('Open Android app settings')),
+          ] else const CircularProgressIndicator(),
+        ])))
+      : Stack(fit: StackFit.expand, children: [
       MobileScanner(
         controller: _controller,
         onDetect: _onDetect,
