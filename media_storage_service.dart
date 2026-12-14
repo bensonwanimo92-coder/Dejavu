@@ -30,7 +30,7 @@ class MediaStorageService {
       await for (final chunk in file.openRead()) {
         request.sink.add(chunk);
         sent += chunk.length;
-        onProgress?.call(sent / size);
+        onProgress?.call(sent / bytes);
       }
       await request.sink.close();
       response = await responseFuture.timeout(const Duration(minutes: 3));
