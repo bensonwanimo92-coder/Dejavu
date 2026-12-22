@@ -33,7 +33,7 @@ jobs:
 
       - name: Install Functions dependencies
         if: ${{ inputs.deploy_functions }}
-        run: npm ci --prefix functions
+        run: npm install --prefix functions --no-audit --no-fund
 
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
