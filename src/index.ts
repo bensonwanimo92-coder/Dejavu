@@ -22,6 +22,22 @@ async function authenticatedUid(request: Request, env: Env): Promise<string | nu
   const body = await response.json() as { users?: Array<{ localId?: string }> };
   return body.users?.[0]?.localId || null;
 }
+
+async function isConversationMember(request: Request, conversationId: string, uid: string): Promise<boolean> {
+  // Use the caller's Firebase ID token so Firestore Security Rules enforce membership.
+  // No Admin SDK key or privileged credential is exposed to this Worker.
+  const token = bearerToken(request);
+  if (!token || !/^[A-Za-z0-9_-]{1,128}$/.test(conversationId)) return false;
+  const url = 'https://firestore.googleapis.com/v1/projects/dejavu-94bc5/databases/(default)/documents/conversations/' + encodeURIComponent(conversationId);
+  const response = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
+  if (!response.ok) return false;
+  const document = await response.json() as {
+    fields?: { members?: { arrayValue?: { values?: Array<{ stringValue?: string }> } } }
+  };
+  const members = document.fields?.members?.arrayValue?.values ?? [];
+  return members.some((member) => member.stringValue === uid);
+}
+
 function json(data: unknown, status: number, env: Env): Response {
   return new Response(JSON.stringify(data), { status, headers: { ...cors(env), 'Content-Type': 'application/json' } });
 }
@@ -59,13 +75,16 @@ export default {
     if (!allowed.has(contentType)) return json({ error: 'Unsupported media type' }, 415, env);
     const maxBytes = scope === 'profiles' ? 5 * 1024 * 1024 : scope === 'moments' ? 30 * 1024 * 1024 : 40 * 1024 * 1024;
     if (declaredHeader && (!Number.isFinite(declaredSize) || declaredSize < 1 || declaredSize > maxBytes)) return json({ error: 'Media size limit exceeded' }, 413, env);
+    const conversationId = request.headers.get('X-Conversation-Id') || '';
+    if (scope === 'conversations') {
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(conversationId)) return json({ error: 'Invalid conversation ID' }, 400, env);
+      if (!await isConversationMember(request, conversationId, uid)) return json({ error: 'You are not a member of this conversation' }, 403, env);
+    }
     if (!request.body) return json({ error: 'Empty upload' }, 400, env);
     const bytes = await request.arrayBuffer();
     if (bytes.byteLength < 1 || bytes.byteLength > maxBytes || (declaredHeader && bytes.byteLength !== declaredSize)) return json({ error: 'Upload size does not match declared size or exceeds limit' }, 413, env);
     if (!env.MEDIA_PUBLIC_BASE_URL) return json({ error: 'R2 public media domain is not configured' }, 503, env);
     const ext = contentType === 'image/jpeg' ? 'jpg' : contentType.split('/')[1].replace('vnd.openxmlformats-officedocument.', '');
-    const conversationId = request.headers.get('X-Conversation-Id') || '';
-    if (scope === 'conversations' && !conversationId.trim()) return json({ error: 'Conversation ID is required' }, 400, env);
     const key = scope === 'conversations' ? 'conversations/' + conversationId + '/' + uid + '/' + crypto.randomUUID() + '.' + ext : scope + '/' + uid + '/' + crypto.randomUUID() + '.' + ext;
     await env.MEDIA_BUCKET.put(key, bytes, { httpMetadata: { contentType }, customMetadata: { ownerUid: uid, scope, ...(scope === 'conversations' ? { conversationId } : {}) } });
     const base = env.MEDIA_PUBLIC_BASE_URL.replace(/\/$/, '');
