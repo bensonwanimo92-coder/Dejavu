@@ -12,8 +12,13 @@ const cors = (env: Env) => ({
   'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Content-Type, X-Media-Scope, X-Conversation-Id',
   'Access-Control-Max-Age': '86400',
 });
+function bearerToken(request: Request): string | null {
+  const value = request.headers.get('Authorization') || '';
+  const match = value.match(/^Bearer\s+(.+)$/i);
+  return match?.[1] || null;
+}
 async function authenticatedUid(request: Request, env: Env): Promise<string | null> {
-  const token = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
+  const token = bearerToken(request);
   if (!token || !env.FIREBASE_WEB_KEY) return null;
   const response = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + env.FIREBASE_WEB_KEY, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: token }),
@@ -21,21 +26,6 @@ async function authenticatedUid(request: Request, env: Env): Promise<string | nu
   if (!response.ok) return null;
   const body = await response.json() as { users?: Array<{ localId?: string }> };
   return body.users?.[0]?.localId || null;
-}
-
-async function isConversationMember(request: Request, conversationId: string, uid: string): Promise<boolean> {
-  // Use the caller's Firebase ID token so Firestore Security Rules enforce membership.
-  // No Admin SDK key or privileged credential is exposed to this Worker.
-  const token = bearerToken(request);
-  if (!token || !/^[A-Za-z0-9_-]{1,128}$/.test(conversationId)) return false;
-  const url = 'https://firestore.googleapis.com/v1/projects/dejavu-94bc5/databases/(default)/documents/conversations/' + encodeURIComponent(conversationId);
-  const response = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
-  if (!response.ok) return false;
-  const document = await response.json() as {
-    fields?: { members?: { arrayValue?: { values?: Array<{ stringValue?: string }> } } }
-  };
-  const members = document.fields?.members?.arrayValue?.values ?? [];
-  return members.some((member) => member.stringValue === uid);
 }
 
 function json(data: unknown, status: number, env: Env): Response {
