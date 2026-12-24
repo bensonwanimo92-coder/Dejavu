@@ -28,6 +28,21 @@ async function authenticatedUid(request: Request, env: Env): Promise<string | nu
   return body.users?.[0]?.localId || null;
 }
 
+async function isConversationMember(request: Request, conversationId: string, uid: string): Promise<boolean> {
+  // Use the caller's Firebase ID token so Firestore Security Rules enforce membership.
+  // No Admin SDK key or privileged credential is exposed to this Worker.
+  const token = bearerToken(request);
+  if (!token || !/^[A-Za-z0-9_-]{1,128}$/.test(conversationId)) return false;
+  const url = 'https://firestore.googleapis.com/v1/projects/dejavu-94bc5/databases/(default)/documents/conversations/' + encodeURIComponent(conversationId);
+  const response = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
+  if (!response.ok) return false;
+  const document = await response.json() as {
+    fields?: { members?: { arrayValue?: { values?: Array<{ stringValue?: string }> } } }
+  };
+  const members = document.fields?.members?.arrayValue?.values ?? [];
+  return members.some((member) => member.stringValue === uid);
+}
+
 function json(data: unknown, status: number, env: Env): Response {
   return new Response(JSON.stringify(data), { status, headers: { ...cors(env), 'Content-Type': 'application/json' } });
 }
