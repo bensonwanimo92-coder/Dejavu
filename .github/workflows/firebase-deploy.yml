@@ -4,15 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       source_branch:
-        description: Branch containing the Firebase rules, indexes and Functions to deploy
+        description: Branch containing the Firebase rules and indexes to deploy
         required: true
         type: string
         default: ui/mockup-replica
-      deploy_functions:
-        description: Deploy callable Functions as well as Firestore rules and indexes
-        required: true
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -31,10 +26,6 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Install Functions dependencies
-        if: ${{ inputs.deploy_functions }}
-        run: npm install --prefix functions --no-audit --no-fund
-
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
         with:
@@ -45,7 +36,3 @@ jobs:
 
       - name: Deploy Firestore rules and indexes
         run: firebase deploy --only firestore:rules,firestore:indexes --project dejavu-94bc5 --non-interactive
-
-      - name: Deploy callable Functions
-        if: ${{ inputs.deploy_functions }}
-        run: firebase deploy --only functions --project dejavu-94bc5 --non-interactive
