@@ -92,6 +92,33 @@ service cloud.firestore {
       }
       match /private/{privateDoc} { allow read, write: if me(uid) && privateDoc in ['settings','presence']; }
       // Personal planning records: each user can only access their own plans.
+      // Private free-form notebook pages. Each page belongs to its signed-in owner.
+      match /planNotes/{noteId} {
+        allow read: if me(uid);
+        allow create: if me(uid)
+          && request.resource.data.keys().hasOnly(['title','body','category','createdAt','updatedAt'])
+          && request.resource.data.keys().hasAll(['title','body','category','createdAt','updatedAt'])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 120
+          && request.resource.data.body is string
+          && request.resource.data.body.size() <= 100000
+          && request.resource.data.category in ['General','Project','House design','Land & plots','Farming','Budget','Ideas','Meeting']
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if me(uid)
+          && request.resource.data.keys().hasOnly(['title','body','category','createdAt','updatedAt'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','body','category','updatedAt'])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 120
+          && request.resource.data.body is string
+          && request.resource.data.body.size() <= 100000
+          && request.resource.data.category in ['General','Project','House design','Land & plots','Farming','Budget','Ideas','Meeting']
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if me(uid);
+      }
       match /futurePlans/{planId} {
         allow read: if me(uid);
         allow create: if me(uid)
