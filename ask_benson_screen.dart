@@ -161,7 +161,7 @@ class _AskBensonScreenState extends State<AskBensonScreen> {
           IconButton(
             tooltip: 'Prepare private AI training export',
             onPressed: _sending ? null : _exportPrivateTrainingData,
-            icon: const Icon(Icons.model_training_outlined, color: _forest),
+            icon: const Icon(Icons.file_download_outlined, color: _forest),
           ),
         ],
         title: const Row(children: [
