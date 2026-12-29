@@ -118,13 +118,17 @@ class _AskBensonScreenState extends State<AskBensonScreen> {
       final data = Map<String, dynamic>.from(result.data as Map);
       final plans = data['plans'];
       if (plans is! List) throw StateError('Invalid training export.');
+      final truncated = data['truncated'] == true;
       await Clipboard.setData(ClipboardData(
         text: const JsonEncoder.withIndent('  ').convert(plans),
       ));
       if (!mounted) return;
+      final message = truncated
+          ? 'Copied the first ' + plans.length.toString() + ' plans. Export is capped; some plans were not included.'
+          : 'Copied ' + plans.length.toString() + ' private plan records. Paste into dejavu-plans.json in Colab.';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Copied ${plans.length} private plan records. Paste into dejavu-plans.json in Colab.'),
-        duration: const Duration(seconds: 6),
+        content: Text(message),
+        duration: const Duration(seconds: 7),
       ));
     } on FirebaseFunctionsException catch (error) {
       if (!mounted) return;
