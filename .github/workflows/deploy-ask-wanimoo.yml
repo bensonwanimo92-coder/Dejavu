@@ -40,5 +40,8 @@ jobs:
       - name: Install Cloud Functions dependencies
         run: npm install --prefix functions
 
+      - name: Verify Cloud Functions TypeScript build
+        run: npm --prefix functions run build
+
       - name: Deploy only Ask Wanimoo callable
         run: firebase deploy --only functions:askBenson --project dejavu-94bc5 --non-interactive
