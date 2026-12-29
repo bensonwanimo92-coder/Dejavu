@@ -116,6 +116,18 @@ class _HomeScreenState extends State<HomeScreen> {
     TextButton(onPressed: tap, child: Text(action, style: const TextStyle(color: forest))),
   ]);
 
+  Widget _panel(String title, String subtitle, IconData icon, String body) => Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, color: forest),
+      Text(title, style: const TextStyle(color: ink, fontWeight: FontWeight.bold)),
+      Text(subtitle, style: const TextStyle(color: muted, fontSize: 10)),
+      const SizedBox(height: 8),
+      Text(body, style: const TextStyle(color: muted, fontSize: 11)),
+    ]),
+  );
+
   Widget _projects() => _Page(title: 'Projects', subtitle: 'Your saved plans and development goals', children: [
     Align(alignment: Alignment.centerRight, child: FilledButton.icon(
       onPressed: () => _create('Project'),
