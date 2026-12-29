@@ -36,10 +36,12 @@ class _SignInScreenState extends State<SignInScreen> {
         ).timeout(const Duration(seconds: 20));
       }
     } on TimeoutException {
-      if (mounted) setState(() => error =
-          'Firebase login is taking too long. Check your connection and try again.');
+      if (mounted) {
+        setState(() => error = 'Firebase login is taking too long. Check your connection and try again.');
+      }
     } on FirebaseAuthException catch (e) {
-      if (mounted) setState(() => error = switch (e.code) {
+      if (mounted) {
+        setState(() => error = switch (e.code) {
         'invalid-credential' || 'wrong-password' || 'user-not-found' =>
           'Email or password is incorrect.',
         'invalid-email' => 'Enter a valid email address.',
@@ -47,8 +49,9 @@ class _SignInScreenState extends State<SignInScreen> {
         'too-many-requests' => 'Too many attempts. Wait a little, then try again.',
         'network-request-failed' => 'Network error. Check your internet connection.',
         'operation-not-allowed' => 'Email/password sign-in is not enabled in Firebase.',
-        _ => e.message ?? ('Sign-in failed (' + e.code + ').'),
-      });
+        _ => e.message ?? 'Sign-in failed (${e.code}).',
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => error = 'Could not sign in. Please try again.');
       debugPrint('Dejavu sign-in error: $e');
