@@ -75,9 +75,9 @@ def main() -> None:
     if len(rows) < 3:
         raise SystemExit("Need at least three consented, valid examples for train/validation/test splits.")
     n = len(rows)
-    train_end = max(1, int(n * 0.90))
-    valid_end = max(train_end + 1, int(n * 0.95))
-    valid_end = min(valid_end, n - 1)
+    # Keep every split non-empty even for the smallest valid dataset.
+    train_end = max(1, min(n - 2, int(n * 0.90)))
+    valid_end = max(train_end + 1, min(n - 1, int(n * 0.95)))
     splits = {
         "train.jsonl": rows[:train_end],
         "validation.jsonl": rows[train_end:valid_end],
@@ -89,7 +89,7 @@ def main() -> None:
         with path.open("w", encoding="utf-8") as handle:
             for example in examples:
                 handle.write(json.dumps(example, ensure_ascii=False) + "\n")
-    manifest = {
+    manifest = {\n        "schema_version": 1,
         "input_file": args.input.name,
         "consented_examples": len(rows),
         "rejected_or_unconsented": rejected,
