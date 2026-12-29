@@ -89,7 +89,8 @@ def main() -> None:
         with path.open("w", encoding="utf-8") as handle:
             for example in examples:
                 handle.write(json.dumps(example, ensure_ascii=False) + "\n")
-    manifest = {\n        "schema_version": 1,
+    manifest = {
+        "schema_version": 1,
         "input_file": args.input.name,
         "consented_examples": len(rows),
         "rejected_or_unconsented": rejected,
