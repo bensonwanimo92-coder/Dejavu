@@ -129,15 +129,19 @@ class _PlansNotebookScreenState extends State<PlansNotebookScreen> {
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Center(child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text('Notebook could not load. Check your connection and Firestore permissions.\n\n${snapshot.error}', textAlign: TextAlign.center),
-        ));
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              'Notebook could not load. Check your connection and Firestore permissions.\n\n${snapshot.error}',
+              textAlign: TextAlign.center,
+            ),
+          ));
+        }
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator(color: _green));
         final docs = snapshot.data?.docs ?? [];
         if (docs.isEmpty) {
           return Center(child: Padding(
-          padding: const EdgeInsets.all(30),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            padding: const EdgeInsets.all(30),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.menu_book_outlined, size: 72, color: _green),
             const SizedBox(height: 14),
             const Text('Your notebook starts here', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: _ink)),
@@ -145,7 +149,7 @@ class _PlansNotebookScreenState extends State<PlansNotebookScreen> {
             const Text('Create pages for house plans, project ideas, land measurements, budgets and anything you want to remember.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
             const SizedBox(height: 18),
             FilledButton.icon(onPressed: () => _edit(), icon: const Icon(Icons.add), label: const Text('Create first page'), style: FilledButton.styleFrom(backgroundColor: _green)),
-          ]),
+            ]),
           ));
         }
         return ListView.separated(
