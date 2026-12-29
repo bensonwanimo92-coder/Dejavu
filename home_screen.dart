@@ -116,19 +116,6 @@ class _HomeScreenState extends State<HomeScreen> {
     TextButton(onPressed: tap, child: Text(action, style: const TextStyle(color: forest))),
   ]);
 
-  Widget _projectCard(String title, String subtitle, IconData icon, VoidCallback tap) => InkWell(onTap: tap, child: Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFEAE8DE))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Container(height: 65, decoration: BoxDecoration(color: sage, borderRadius: BorderRadius.circular(10)), child: Center(child: Icon(icon, color: forest, size: 38))),
-    const SizedBox(height: 8), Text(title, style: const TextStyle(color: ink, fontWeight: FontWeight.bold, fontSize: 12)),
-    Text(subtitle, style: const TextStyle(color: muted, fontSize: 10)),
-    const SizedBox(height: 8), const LinearProgressIndicator(value: .65, color: forest, backgroundColor: sage, minHeight: 5),
-  ])));
-
-  Widget _panel(String title, String subtitle, IconData icon, String body) => Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Icon(icon, color: forest), Text(title, style: const TextStyle(color: ink, fontWeight: FontWeight.bold)),
-    Text(subtitle, style: const TextStyle(color: muted, fontSize: 10)), const SizedBox(height: 8),
-    Text(body, style: const TextStyle(color: muted, fontSize: 11)),
-  ]));
-
   Widget _projects() => _Page(title: 'Projects', subtitle: 'Your saved plans and development goals', children: [
     Align(alignment: Alignment.centerRight, child: FilledButton.icon(
       onPressed: () => _create('Project'),
@@ -196,7 +183,7 @@ class _HomeScreenState extends State<HomeScreen> {
             if (controller.text.trim().isEmpty) return;
             try {
               await _planner.createPlan(title: controller.text, category: category, description: description.text);
-              if (!mounted) return;
+              if (!mounted || !dialogContext.mounted) return;
               Navigator.pop(dialogContext);
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Plan saved to your Dejavu workspace.')));
             } catch (error) {
