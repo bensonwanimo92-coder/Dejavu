@@ -92,7 +92,7 @@ class _AskBensonScreenState extends State<AskBensonScreen> {
         content: const Text(
           'This copies your own Dejavu project and plot details to the clipboard '
           'so you can upload them to your private Ask Wanimoo Colab session. '
-          'Location, account IDs and private messages are excluded. Do not share the export.',
+          'Location, account IDs and private messages are excluded. Review project descriptions for personal details before uploading. Do not share the export.',
         ),
         actions: [
           TextButton(
