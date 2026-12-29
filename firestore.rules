@@ -307,3 +307,4 @@ service cloud.firestore {
     match /{document=**} { allow read, write: if false; }
   }
 }
+// Approved deployment revision: private plans notebook owner-only rules.
