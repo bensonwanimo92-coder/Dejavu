@@ -1,0 +1,30 @@
+name: Deploy approved Dejavu Firestore rules
+
+on:
+  push:
+    branches:
+      - rebuild/property-development-platform
+    paths:
+      - firestore.rules
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-firestore-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out approved rules
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools
+      - name: Deploy Firestore rules only
+        run: firebase deploy --only firestore:rules --project dejavu-94bc5 --non-interactive

@@ -2,7 +2,7 @@ name: De~javu Android APK Builds
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'rebuild/**']
 permissions:
   contents: read
 jobs:
@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Test Ask Benson data pipeline
+        run: python3 -m unittest discover -s ai/tests -v
       - name: Install Java 17
         uses: actions/setup-java@v4
         with:
@@ -158,8 +160,8 @@ jobs:
           source = '\n'.join(lines) + '\n'
           gradle.write_text(source)
           print('Set Android minSdk to 23 in', gradle)
-          models = {'conversation.dart','group_info.dart','message.dart','message_receipt.dart','outbox_item.dart','privacy_settings.dart','profile.dart'}
-          screens = {'auth_gate.dart','chat_screen.dart','chats_screen.dart','home_screen.dart','sign_in_screen.dart','profile_setup_screen.dart','moments_screen.dart','settings_screen.dart','profile_editor_screen.dart','contact_qr_screen.dart'}
+          models = {'conversation.dart','group_info.dart','message.dart','message_receipt.dart','outbox_item.dart','privacy_settings.dart','profile.dart','future_plan.dart'}
+          screens = {'auth_gate.dart','chat_screen.dart','chats_screen.dart','home_screen.dart','sign_in_screen.dart','profile_setup_screen.dart','moments_screen.dart','settings_screen.dart','profile_editor_screen.dart','plans_notebook_screen.dart','contact_qr_screen.dart','ask_benson_screen.dart'}
           local = {'outbox_database.dart'}
           root = Path('.')
           sources = sorted(root.glob('*.dart'))
@@ -183,12 +185,7 @@ jobs:
                   text = text.replace("'../../models/outbox_item.dart'", "'../models/outbox_item.dart'")
                   text = text.replace('"../../models/outbox_item.dart"', '"../models/outbox_item.dart"')
               target.write_text(text)
-          # Resolve the three analyzer findings verified in Build #20.
-          home = Path('lib/screens/home_screen.dart')
-          if home.exists():
-              lines = [line for line in home.read_text().splitlines()
-                       if line.strip() != "import 'package:firebase_auth/firebase_auth.dart';"]
-              home.write_text('\n'.join(lines) + '\n')
+          # Keep FirebaseAuth imported: the profile screen reads the signed-in user.
           sender = Path('lib/services/outbox_sender.dart')
           if sender.exists():
               lines = [line for line in sender.read_text().splitlines()
@@ -238,6 +235,10 @@ jobs:
         run: flutter pub get
       - name: Apply Android launcher icon
         run: dart run flutter_launcher_icons
+      - name: Build Firebase Functions
+        run: |
+          npm install --prefix functions
+          npm --prefix functions run build
       - name: Analyze Dart source
         run: flutter analyze
       - name: Build ABI-split release APKs

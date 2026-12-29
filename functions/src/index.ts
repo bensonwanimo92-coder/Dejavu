@@ -511,3 +511,90 @@ export const indexDirectConversation = onDocumentCreated('conversations/{convers
   }
   await batch.commit();
 });
+
+
+/** Export only the signed-in owner's planning records for an explicit private
+ * Ask Wanimoo training run. The callable does not write data or start training.
+ * Location, document IDs, and account identifiers are intentionally excluded. */
+export const exportAskWanimooPlans = onCall({ enforceAppCheck: false }, async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+  if (request.data?.confirmTrainingData !== true) {
+    throw new HttpsError('failed-precondition', 'Explicitly confirm use of your plans for private AI training.');
+  }
+  const uid = request.auth.uid;
+  // Read one extra record so the UI can accurately warn when an export is capped.
+  const snapshot = await db.collection('users').doc(uid)
+    .collection('futurePlans').limit(501).get();
+  const truncated = snapshot.size > 500;
+  const plans = snapshot.docs.slice(0, 500).map((doc) => {
+    const data = doc.data();
+    const safe: Record<string, unknown> = {};
+    for (const key of ['title', 'category', 'description', 'status', 'progress',
+      'lengthMetres', 'widthMetres', 'areaSqMetres']) {
+      const value = data[key];
+      if (typeof value === 'string' || typeof value === 'number') safe[key] = value;
+    }
+    return safe;
+  });
+  return {
+    schemaVersion: 1,
+    purpose: 'private_owner_training_export',
+    plans,
+    truncated,
+  };
+});
+
+/**
+ * First live Ask Wanimoo planning assistant.
+ * This is a deterministic, owner-scoped planning engine, not the trained
+ * PyTorch language model. It never reads another user's data or chat messages.
+ */
+export const askBenson = onCall({ enforceAppCheck: false, timeoutSeconds: 30 }, async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in to use Ask Wanimoo.');
+  const message = typeof request.data?.message === 'string' ? request.data.message.trim() : '';
+  if (!message || message.length > 2000) throw new HttpsError('invalid-argument', 'Enter a question of 1–2,000 characters.');
+  const userRef = db.collection('users').doc(request.auth.uid);
+  const [plansSnap, notesSnap] = await Promise.all([
+    userRef.collection('futurePlans').limit(40).get(),
+    userRef.collection('planNotes').limit(20).get(),
+  ]);
+  const rawRecords: Array<Record<string, unknown>> = [
+    ...plansSnap.docs.map((doc) => ({ ...doc.data(), recordType: 'plan' })),
+    ...notesSnap.docs.map((doc) => ({ ...doc.data(), recordType: 'note' })),
+  ];
+  const records = rawRecords.map((item) => ({
+    title: typeof item['title'] === 'string' ? item['title'] : 'Untitled',
+    category: typeof item['category'] === 'string' ? item['category'] : 'General',
+    description: typeof item['description'] === 'string' ? item['description'] : (typeof item['body'] === 'string' ? item['body'] : ''),
+    status: typeof item['status'] === 'string' ? item['status'] : 'not specified',
+    progress: typeof item['progress'] === 'number' ? item['progress'] : null,
+  }));
+  const q = message.toLowerCase();
+  const dimensions = message.match(/(\d+(?:\.\d+)?)\s*(?:m|metres?|meters?)?\s*(?:by|x|×)\s*(\d+(?:\.\d+)?)/i);
+  let answer: string;
+  if (dimensions) {
+    const length = Number(dimensions[1]);
+    const width = Number(dimensions[2]);
+    const area = length * width;
+    answer = `Rectangular plot area: ${length} m × ${width} m = ${area.toLocaleString('en-US', { maximumFractionDigits: 2 })} m² (about ${(area / 10000).toLocaleString('en-US', { maximumFractionDigits: 4 })} hectares). This assumes a rectangle; irregular boundaries need a survey.`;
+  } else if (/summari[sz]|my plans|what have i saved|current projects|list.*plans/.test(q)) {
+    answer = records.length
+      ? `I found ${records.length} saved items in your private Dejavu workspace:\n\n${records.slice(0, 12).map((r, i) => `${i + 1}. ${r.title} — ${r.category}; status: ${r.status}${r.progress === null ? '' : `; progress: ${r.progress}%`}\n${r.description.slice(0, 180)}`).join('\n\n')}`
+      : 'Your private workspace has no saved projects or notebook pages yet. Add a project or write a plan, then ask me to review it.';
+  } else if (/prioriti|next step|what should i do|where.*start|organis/.test(q)) {
+    const active = records.filter((r) => !/complete|done|finished/i.test(r.status));
+    answer = active.length
+      ? `Suggested next actions based on your saved records:\n\n${active.slice(0, 8).map((r, i) => `${i + 1}. ${r.title}: confirm the goal, resources, budget and one measurable next action.`).join('\n')}\n\nPrioritise the item with the nearest deadline or the one blocking other work.`
+      : 'I could not find active plans to prioritise. Save your current projects and deadlines, then ask again.';
+  } else if (/budget|cost|spend|money|estimate/.test(q)) {
+    answer = 'I can organise a budget, but need itemised costs to calculate a reliable total. Record each item, quantity, unit price and supplier in your Plans Notebook, then ask me to review the budget.';
+  } else if (/plant|crop|farm|harvest/.test(q)) {
+    const farm = records.filter((r) => /plant|farm|crop|agri/i.test(r.category + ' ' + r.title + ' ' + r.description));
+    answer = farm.length
+      ? `Your farming-related records:\n\n${farm.slice(0, 8).map((r) => `• ${r.title}: ${r.description.slice(0, 220)}`).join('\n')}\n\nFor a stronger crop plan, record variety, plot area, planting date, spacing, water access and harvest window.`
+      : 'No farming plan is saved yet. Tell me the crop, plot area, season and water access, or save those details in your notebook.';
+  } else {
+    answer = `I can currently calculate rectangular plot areas, review your saved plans, suggest next actions and help structure project or farming budgets. I checked ${records.length} records in your private workspace.\n\nThis is Ask Wanimoo's early planning engine. The separately trained from-scratch language model is not connected yet.`;
+  }
+  return { answer, mode: 'planner_assistant_v1', modelStatus: 'trained_model_not_connected', recordsChecked: records.length };
+});
