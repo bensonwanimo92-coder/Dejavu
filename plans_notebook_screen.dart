@@ -52,9 +52,11 @@ class _PlansNotebookScreenState extends State<PlansNotebookScreen> {
             if (sheetContext.mounted) Navigator.pop(sheetContext);
           } catch (error) {
             setSheetState(() => saving = false);
-            if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(
-              SnackBar(content: Text('Could not save note: $error')),
-            );
+            if (mounted) {
+              ScaffoldMessenger.of(this.context).showSnackBar(
+                SnackBar(content: Text('Could not save note: $error')),
+              );
+            }
           }
         }
 
@@ -125,13 +127,15 @@ class _PlansNotebookScreenState extends State<PlansNotebookScreen> {
     body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: _notes.orderBy('updatedAt', descending: true).snapshots(),
       builder: (context, snapshot) {
-        if (snapshot.hasError) return Center(child: Padding(
+        if (snapshot.hasError) {
+          return Center(child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text('Notebook could not load. Check your connection and Firestore permissions.\n\n${snapshot.error}', textAlign: TextAlign.center),
         ));
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator(color: _green));
         final docs = snapshot.data?.docs ?? [];
-        if (docs.isEmpty) return Center(child: Padding(
+        if (docs.isEmpty) {
+          return Center(child: Padding(
           padding: const EdgeInsets.all(30),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.menu_book_outlined, size: 72, color: _green),
@@ -142,7 +146,8 @@ class _PlansNotebookScreenState extends State<PlansNotebookScreen> {
             const SizedBox(height: 18),
             FilledButton.icon(onPressed: () => _edit(), icon: const Icon(Icons.add), label: const Text('Create first page'), style: FilledButton.styleFrom(backgroundColor: _green)),
           ]),
-        ));
+          ));
+        }
         return ListView.separated(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
           itemCount: docs.length,
