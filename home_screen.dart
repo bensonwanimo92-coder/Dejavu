@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../services/future_planner_service.dart';
 import 'ask_benson_screen.dart';
+import 'plans_notebook_screen.dart';
+import 'profile_editor_screen.dart';
 
 const forest = Color(0xFF205D3B);
 const cream = Color(0xFFF8F6EE);
@@ -252,8 +254,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _profile() => _Page(title: 'Profile', subtitle: 'Your personal workspace', children: [
     const CircleAvatar(radius: 35, backgroundColor: sage, child: Icon(Icons.person, color: forest, size: 38)),
-    _Tile(Icons.account_circle_outlined, 'Personal details', 'Profile and preferences', () => _info('Personal details', 'Your profile settings will appear here.')),
-    _Tile(Icons.backup_outlined, 'Data and backup', 'Sync and export your records', () => _info('Data and backup', 'Cloud sync and export will be connected here.')),
+    _Tile(Icons.account_circle_outlined, 'Personal details', 'Edit your name, photo and bio', () => _open(const ProfileEditorScreen())),
+    _Tile(Icons.menu_book_outlined, 'Plans notebook', 'Write and organise your plans', () => _open(const PlansNotebookScreen())),
+    _Tile(Icons.auto_awesome, 'Ask Wanimoo AI', 'Your planning and coding assistant', () => _open(const AskBensonScreen())),
   ]);
 
   void _quickAdd() => showModalBottomSheet(context: context, backgroundColor: cream, showDragHandle: true, builder: (context) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -262,6 +265,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _Tile(Icons.map_outlined, 'Add a plot', 'Land record and survey', () { Navigator.pop(context); _create('Plot'); }),
     _Tile(Icons.spa_outlined, 'Planting plan', 'Crops, requirements and harvest', () { Navigator.pop(context); _open(_PlantingPage(crops: crops)); }),
     _Tile(Icons.event_outlined, 'Reminder', 'Record an upcoming activity', () { Navigator.pop(context); _create('Reminder'); }),
+    _Tile(Icons.menu_book_outlined, 'Notebook page', 'Write a plan or keep an idea', () { Navigator.pop(context); _open(const PlansNotebookScreen()); }),
   ])));
 
   void _create(String kind) {
