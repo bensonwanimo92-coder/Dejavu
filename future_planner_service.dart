@@ -52,6 +52,41 @@ class FuturePlannerService {
     return doc.id;
   }
 
+  Future<String> createPlot({
+    required String title,
+    required double lengthMetres,
+    required double widthMetres,
+    String location = '',
+    String notes = '',
+  }) async {
+    if (lengthMetres <= 0 || widthMetres <= 0 ||
+        lengthMetres > 100000 || widthMetres > 100000) {
+      throw ArgumentError('Enter valid plot dimensions in metres.');
+    }
+    if (location.trim().length > 160 || notes.trim().length > 1000) {
+      throw ArgumentError('Plot details are too long.');
+    }
+    final cleanTitle = title.trim();
+    if (cleanTitle.isEmpty || cleanTitle.length > 100) {
+      throw ArgumentError('Enter a plot name between 1 and 100 characters.');
+    }
+    final area = lengthMetres * widthMetres;
+    final doc = await _plans.add({
+      'title': cleanTitle,
+      'category': 'plot',
+      'description': notes.trim(),
+      'status': 'planned',
+      'progress': 0,
+      'lengthMetres': lengthMetres,
+      'widthMetres': widthMetres,
+      'areaSqMetres': area,
+      'location': location.trim(),
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    return doc.id;
+  }
+
   Future<void> updateProgress(String id, int progress) async {
     if (id.isEmpty || progress < 0 || progress > 100) {
       throw ArgumentError('Invalid plan progress.');
