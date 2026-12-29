@@ -1,32 +1,23 @@
-# Ask Benson AI setup
+# Ask Benson — current integration status
 
-Ask Benson is a signed-in Dejavu assistant. Its Firebase callable function reads at most 30 records from the signed-in user's `users/{uid}/futurePlans` collection and sends a limited planning context to Gemini 2.5 Flash. It does not write or delete user records.
+Ask Benson is being developed as Dejavu's own trained planning and design AI. It is not a Gemini-powered chatbot.
 
-## Required one-time secret
+The Flutter chat interface is an early UI prototype. The Firebase callable currently returns a clear not-ready response; it does not send data to an external model.
 
-Create a Gemini API key in Google AI Studio:
-https://aistudio.google.com/app/apikey
+## What is in the repository
 
-Add it to Firebase Functions Secret Manager using Firebase CLI:
+- `AI_ARCHITECTURE.md`: owned-model architecture, data boundaries, training phases and privacy requirements.
+- `ai/prepare_dataset.py`: first consent-aware JSONL cleaning, deduplication and split utility.
+- `ai/requirements.txt`: initial Python ML dependencies.
+- `ai/README.md`: dataset preparation instructions.
 
-```bash
-firebase functions:secrets:set ASK_BENSON_GEMINI_API_KEY --project dejavu-94bc5
-```
+## Still to build
 
-Paste the key when prompted. Do not put it in Flutter source, GitHub commits, screenshots, or the APK.
+1. Explicitly authorized, owner-scoped export of Dejavu planning data.
+2. Dataset schema and transformation for projects, plots, planting, budgets and house requirements.
+3. Retrieval layer for each user's current private app data.
+4. Reproducible LoRA/QLoRA training, checkpointing and evaluation.
+5. Owned-model inference service and authenticated Flutter connection.
+6. House-plan geometry and editable drawing export.
 
-Then deploy the callable function:
-
-```bash
-firebase deploy --only functions:askBenson --project dejavu-94bc5
-```
-
-The deployment account must have permission to manage Firebase Functions and Secret Manager. Firebase Functions deployment requires the Blaze plan. The first deployment may prompt to enable required Google Cloud APIs.
-
-## Behaviour and limits
-
-- Firebase Authentication is required.
-- The backend only reads the caller's own saved plans.
-- Message input is limited to 4,000 characters; recent conversation context is limited to eight turns.
-- The assistant provides advice and calculations but this first integration is read-only.
-- The model is Gemini 2.5 Flash. API usage may incur charges according to the provider's current pricing and quotas.
+No AI API key is required from you at this stage. Do not create or share a Gemini key for this project.
