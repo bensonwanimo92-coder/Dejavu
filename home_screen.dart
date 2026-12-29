@@ -153,10 +153,101 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   ]);
 
-  Widget _plots() => _Page(title: 'Plots', subtitle: 'Land records, surveys and leases', children: [
-    _Tile(Icons.landscape_outlined, 'Green Valley Plot', '0.8 acre • Survey completed • Lease active', () => _open(const _PlotPage())),
-    _Tile(Icons.add_location_alt_outlined, 'Add a plot', 'Record area, dimensions, soil and water', () => _create('Plot')),
+  Widget _plots() => _Page(title: 'Plots', subtitle: 'Your saved land records and measurements', children: [
+    Align(alignment: Alignment.centerRight, child: FilledButton.icon(
+      onPressed: _createPlot,
+      icon: const Icon(Icons.add_location_alt_outlined),
+      label: const Text('Add plot'),
+      style: FilledButton.styleFrom(backgroundColor: forest),
+    )),
+    StreamBuilder<List<Map<String, dynamic>>>(
+      stream: _planner.watchPlans(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(color: forest)));
+        }
+        if (snapshot.hasError) {
+          return _panel('Could not load plots', 'Firestore', Icons.cloud_off, 'Check your connection and account permissions.');
+        }
+        final plots = (snapshot.data ?? []).where((p) => p['category'] == 'plot').toList();
+        if (plots.isEmpty) {
+          return _panel('No plots saved yet', 'Start your land register', Icons.landscape_outlined, 'Add a plot to save its location and dimensions. Area will be calculated automatically.');
+        }
+        return Column(children: plots.map((plot) {
+          final length = (plot['lengthMetres'] as num?)?.toDouble();
+          final width = (plot['widthMetres'] as num?)?.toDouble();
+          final area = (plot['areaSqMetres'] as num?)?.toDouble();
+          final location = plot['location'] as String? ?? '';
+          return Card(color: Colors.white, child: ListTile(
+            leading: const CircleAvatar(backgroundColor: sage, child: Icon(Icons.landscape_outlined, color: forest)),
+            title: Text(plot['title'] as String? ?? 'Untitled plot', style: const TextStyle(color: ink, fontWeight: FontWeight.w600)),
+            subtitle: Text([
+              if (length != null && width != null) '${length.toStringAsFixed(1)} m × ${width.toStringAsFixed(1)} m',
+              if (area != null) '${area.toStringAsFixed(1)} m²',
+              if (location.isNotEmpty) location,
+              if (length == null || width == null) 'Dimensions not recorded',
+            ].join(' • ')),
+            trailing: PopupMenuButton<String>(
+              onSelected: (value) async {
+                if (value == 'delete') {
+                  try { await _planner.deletePlan(plot['id'] as String); }
+                  catch (error) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not delete plot: $error'))); }
+                }
+              },
+              itemBuilder: (_) => const [PopupMenuItem(value: 'delete', child: Text('Delete plot'))],
+            ),
+          ));
+        }).toList());
+      },
+    ),
   ]);
+
+  void _createPlot() {
+    final name = TextEditingController();
+    final length = TextEditingController();
+    final width = TextEditingController();
+    final location = TextEditingController();
+    final notes = TextEditingController();
+    showDialog(context: context, builder: (dialogContext) => AlertDialog(
+      backgroundColor: cream,
+      title: const Text('Add a plot'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: name, maxLength: 100, decoration: const InputDecoration(labelText: 'Plot name')),
+        TextField(controller: location, maxLength: 160, decoration: const InputDecoration(labelText: 'Location / area')),
+        Row(children: [
+          Expanded(child: TextField(controller: length, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Length (m)'))),
+          const SizedBox(width: 10),
+          Expanded(child: TextField(controller: width, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Width (m)'))),
+        ]),
+        TextField(controller: notes, maxLength: 1000, maxLines: 2, decoration: const InputDecoration(labelText: 'Notes (optional)')),
+        const SizedBox(height: 8),
+        const Text('Area is calculated as length × width. For irregular boundaries, use a verified survey measurement.', style: TextStyle(color: muted, fontSize: 12)),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: () async {
+            final l = double.tryParse(length.text.trim());
+            final w = double.tryParse(width.text.trim());
+            if (name.text.trim().isEmpty || l == null || w == null || l <= 0 || w <= 0) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a plot name and valid length and width in metres.')));
+              return;
+            }
+            try {
+              await _planner.createPlot(title: name.text, lengthMetres: l, widthMetres: w, location: location.text, notes: notes.text);
+              if (!mounted || !dialogContext.mounted) return;
+              Navigator.pop(dialogContext);
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Plot saved. Area calculated from the dimensions entered.')));
+            } catch (error) {
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save plot: $error')));
+            }
+          },
+          style: FilledButton.styleFrom(backgroundColor: forest),
+          child: const Text('Save plot'),
+        ),
+      ],
+    ));
+  }
 
   Widget _profile() => _Page(title: 'Profile', subtitle: 'Your personal workspace', children: [
     const CircleAvatar(radius: 35, backgroundColor: sage, child: Icon(Icons.person, color: forest, size: 38)),
