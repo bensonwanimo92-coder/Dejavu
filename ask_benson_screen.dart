@@ -124,8 +124,8 @@ class _AskBensonScreenState extends State<AskBensonScreen> {
       ));
       if (!mounted) return;
       final message = truncated
-          ? 'Copied the first ' + plans.length.toString() + ' plans. Export is capped; some plans were not included.'
-          : 'Copied ' + plans.length.toString() + ' private plan records. Paste into dejavu-plans.json in Colab.';
+          ? 'Copied the first ${plans.length} plans. Export is capped; some plans were not included.'
+          : 'Copied ${plans.length} private plan records. Paste into dejavu-plans.json in Colab.';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(message),
         duration: const Duration(seconds: 7),
