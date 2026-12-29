@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/future_planner_service.dart';
 import 'ask_benson_screen.dart';
 import 'plans_notebook_screen.dart';
@@ -62,7 +64,6 @@ class _HomeScreenState extends State<HomeScreen> {
       final projects = records.where((p) => p['category'] == 'project' || p['category'] == 'house').length;
       final plots = records.where((p) => p['category'] == 'plot').length;
       final planting = records.where((p) => p['category'] == 'planting').length;
-      final notesCount = 0;
       return ListView(padding: const EdgeInsets.fromLTRB(18, 18, 18, 100), children: [
         Row(children: [
           const CircleAvatar(backgroundColor: sage, child: Icon(Icons.person, color: forest)),
@@ -282,7 +283,32 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _profile() => _Page(title: 'Profile', subtitle: 'Your personal workspace', children: [
-    const CircleAvatar(radius: 35, backgroundColor: sage, child: Icon(Icons.person, color: forest, size: 38)),
+    StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('users')
+          .doc(FirebaseAuth.instance.currentUser?.uid ?? '').snapshots(),
+      builder: (context, snapshot) {
+        final user = FirebaseAuth.instance.currentUser;
+        final data = snapshot.data?.data() ?? <String, dynamic>{};
+        final displayName = data['displayName'] as String? ?? user?.displayName ?? 'Your profile';
+        final email = user?.email ?? '';
+        final photoUrl = data['photoUrl'] as String? ?? user?.photoURL;
+        return Card(color: Colors.white, child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(children: [
+            CircleAvatar(radius: 32, backgroundColor: sage,
+              backgroundImage: photoUrl == null || photoUrl.isEmpty ? null : NetworkImage(photoUrl),
+              child: photoUrl == null || photoUrl.isEmpty ? const Icon(Icons.person, color: forest, size: 34) : null),
+            const SizedBox(width: 14),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(displayName, style: const TextStyle(color: ink, fontWeight: FontWeight.bold, fontSize: 17)),
+              if (email.isNotEmpty) Text(email, style: const TextStyle(color: muted, fontSize: 12)),
+              if ((data['bio'] as String? ?? '').isNotEmpty)
+                Text(data['bio'] as String, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 12)),
+            ])),
+          ]),
+        ));
+      },
+    ),
     _Tile(Icons.account_circle_outlined, 'Personal details', 'Edit your name, photo and bio', () => _open(const ProfileEditorScreen())),
     _Tile(Icons.menu_book_outlined, 'Plans notebook', 'Write and organise your plans', () => _open(const PlansNotebookScreen())),
     _Tile(Icons.auto_awesome, 'Ask Wanimoo AI', 'Your planning and coding assistant', () => _open(const AskBensonScreen())),
@@ -334,23 +360,6 @@ class _HomeScreenState extends State<HomeScreen> {
       ],
     ));
   }
-
-  Widget _plansPreview() => StreamBuilder<List<Map<String, dynamic>>>(
-    stream: _planner.watchPlans(),
-    builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.waiting) {
-        return const SizedBox(height: 72, child: Center(child: CircularProgressIndicator(color: forest)));
-      }
-      final plans = snapshot.data ?? [];
-      if (plans.isEmpty) {
-        return _panel('Your plans will appear here', 'Start building your future', Icons.folder_open, 'Use the + button to save your first project, plot or goal.');
-      }
-      return Column(children: plans.take(2).map((plan) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: _savedPlanTile(plan),
-      )).toList());
-    },
-  );
 
   Widget _savedPlanTile(Map<String, dynamic> plan) {
     final title = plan['title'] as String? ?? 'Untitled plan';
