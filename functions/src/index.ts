@@ -513,6 +513,35 @@ export const indexDirectConversation = onDocumentCreated('conversations/{convers
 });
 
 
+/** Export only the signed-in owner's planning records for an explicit private
+ * Ask Wanimoo training run. The callable does not write data or start training.
+ * Location, document IDs, and account identifiers are intentionally excluded. */
+export const exportAskWanimooPlans = onCall({ enforceAppCheck: false }, async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+  if (request.data?.confirmTrainingData !== true) {
+    throw new HttpsError('failed-precondition', 'Explicitly confirm use of your plans for private AI training.');
+  }
+  const uid = request.auth.uid;
+  const snapshot = await db.collection('users').doc(uid)
+    .collection('futurePlans').limit(500).get();
+  const plans = snapshot.docs.map((doc) => {
+    const data = doc.data();
+    const safe: Record<string, unknown> = {};
+    for (const key of ['title', 'category', 'description', 'status', 'progress',
+      'lengthMetres', 'widthMetres', 'areaSqMetres']) {
+      const value = data[key];
+      if (typeof value === 'string' || typeof value === 'number') safe[key] = value;
+    }
+    return safe;
+  });
+  return {
+    schemaVersion: 1,
+    purpose: 'private_owner_training_export',
+    plans,
+    truncated: snapshot.size === 500,
+  };
+});
+
 // Ask Benson owned-model endpoint placeholder. No third-party model is called here.
 // It remains unavailable until the project-owned inference service is deployed.
 export const askBenson = onCall(async (request) => {
