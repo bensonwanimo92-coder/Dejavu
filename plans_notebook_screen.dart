@@ -159,7 +159,7 @@ class _PlansNotebookScreenState extends State<PlansNotebookScreen> {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 leading: const CircleAvatar(backgroundColor: Color(0xFFE8EEDC), child: Icon(Icons.description_outlined, color: _green)),
                 title: Text(title, style: const TextStyle(color: _ink, fontWeight: FontWeight.bold)),
-                subtitle: Padding(padding: const EdgeInsets.only(top: 5), child: Text('$category  •  ${body.trim().isEmpty ? 'No writing yet' : body.trim().replaceAll(RegExp(r'\\s+'), ' ')}', maxLines: 2, overflow: TextOverflow.ellipsis)),
+                subtitle: Padding(padding: const EdgeInsets.only(top: 5), child: Text('$category  •  ${body.trim().isEmpty ? 'No writing yet' : body.trim().replaceAll(RegExp(r'\s+'), ' ')}', maxLines: 2, overflow: TextOverflow.ellipsis)),
                 onTap: () => _edit(id: doc.id, note: data),
                 trailing: PopupMenuButton<String>(
                   onSelected: (value) async {
