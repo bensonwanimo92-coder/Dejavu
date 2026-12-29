@@ -65,7 +65,7 @@ class _AskBensonScreenState extends State<AskBensonScreen> {
     } on FirebaseFunctionsException catch (error) {
       if (!mounted) return;
       final message = error.code == 'failed-precondition'
-          ? "Ask Benson's owned model service has not been deployed yet. Your plans remain saved safely in Dejavu."
+          ? "Ask Wanimoo's planning service is not reachable yet. Your plans remain saved safely in Dejavu."
           : error.message ?? 'I could not connect just now. Please try again.';
       setState(() => _messages.add(
         _AssistantMessage(role: 'assistant', text: message),
@@ -176,10 +176,10 @@ class _AskBensonScreenState extends State<AskBensonScreen> {
           ),
           SizedBox(width: 10),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Ask Benson', style: TextStyle(
+            Text('Ask Wanimoo', style: TextStyle(
               color: _ink, fontSize: 17, fontWeight: FontWeight.bold,
             )),
-            Text('Your Dejavu planning assistant', style: TextStyle(
+            Text('Private planning assistant · early mode', style: TextStyle(
               color: _muted, fontSize: 11,
             )),
           ]),
@@ -279,7 +279,7 @@ class _AskBensonScreenState extends State<AskBensonScreen> {
         child: Icon(Icons.auto_awesome, color: _forest, size: 30),
       ),
       const SizedBox(height: 18),
-      const Text('Hello. I’m Ask Benson.',
+      const Text('Hello. I’m Ask Wanimoo.',
         style: TextStyle(color: _ink, fontSize: 25, fontWeight: FontWeight.bold)),
       const SizedBox(height: 8),
       const Text(
@@ -297,7 +297,7 @@ class _AskBensonScreenState extends State<AskBensonScreen> {
       _suggestion('What should I prioritise next?'),
       const SizedBox(height: 18),
       const Text(
-        'Ask Benson can read your saved Dejavu plans to give more relevant guidance. It cannot change or delete your records.',
+        'Early mode can calculate plot areas and review your saved projects and notebook pages. It cannot change or delete your records. The trained from-scratch language model is still being prepared.',
         style: TextStyle(color: _muted, fontSize: 11, height: 1.4),
       ),
     ],
