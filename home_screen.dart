@@ -1,79 +1,230 @@
 import 'package:flutter/material.dart';
 
-import 'chats_screen.dart';
-import 'moments_screen.dart';
-import 'settings_screen.dart';
-import '../services/call_screen.dart';
+const forest = Color(0xFF205D3B);
+const cream = Color(0xFFF8F6EE);
+const sage = Color(0xFFE8EEDC);
+const ink = Color(0xFF203B2C);
+const muted = Color(0xFF718071);
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
-
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
   int tab = 0;
-
-  static const titles = ['Chats', 'Moments', 'Calls', 'Settings'];
-
-  Widget page() {
-    switch (tab) {
-      case 0:
-        return const ChatsScreen();
-      case 1:
-        return const MomentsScreen();
-      case 2:
-        return const DeJavuCallsScreen();
-      default:
-        return const SettingsScreen();
-    }
-  }
+  final projects = <String>['Dream Home – Plot A', 'Green Valley Plot'];
+  final crops = <String>['Tomato', 'Banana', 'Chilli'];
 
   @override
   Widget build(BuildContext context) {
+    final pages = [_home(), _projects(), _plots(), _profile()];
     return Scaffold(
-      appBar: AppBar(title: Text(titles[tab])),
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 220),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        transitionBuilder: (child, animation) =>
-            FadeTransition(opacity: animation, child: child),
-        child: KeyedSubtree(
-          key: ValueKey(tab),
-          child: page(),
-        ),
+      backgroundColor: cream,
+      body: SafeArea(child: IndexedStack(index: tab, children: pages)),
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: forest, foregroundColor: Colors.white,
+        onPressed: _quickAdd, child: const Icon(Icons.add, size: 30),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (index) {
-          if (index != tab) setState(() => tab = index);
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.chat_bubble_outline),
-            selectedIcon: Icon(Icons.chat_bubble),
-            label: 'Chats',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.auto_awesome_outlined),
-            selectedIcon: Icon(Icons.auto_awesome),
-            label: 'Moments',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.call_outlined),
-            selectedIcon: Icon(Icons.call),
-            label: 'Calls',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: 'Settings',
-          ),
-        ],
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      bottomNavigationBar: BottomAppBar(
+        color: cream, shape: const CircularNotchedRectangle(), notchMargin: 8,
+        child: SizedBox(height: 62, child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            _nav(Icons.home_outlined, 'Home', 0),
+            _nav(Icons.folder_outlined, 'Projects', 1),
+            const SizedBox(width: 42),
+            _nav(Icons.map_outlined, 'Plots', 2),
+            _nav(Icons.person_outline, 'Profile', 3),
+          ],
+        )),
       ),
     );
   }
+
+  Widget _nav(IconData icon, String label, int index) => InkWell(
+    onTap: () => setState(() => tab = index),
+    child: SizedBox(width: 64, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      Icon(icon, color: tab == index ? forest : muted),
+      Text(label, style: TextStyle(fontSize: 11, color: tab == index ? forest : muted, fontWeight: tab == index ? FontWeight.bold : FontWeight.normal)),
+    ])),
+  );
+
+  Widget _home() => ListView(padding: const EdgeInsets.fromLTRB(18, 18, 18, 100), children: [
+    Row(children: [
+      const CircleAvatar(backgroundColor: sage, child: Icon(Icons.person, color: forest)),
+      const SizedBox(width: 10),
+      const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Good morning ☀️', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: ink)),
+        Text('Let’s build your future.', style: TextStyle(color: muted, fontSize: 12)),
+      ])),
+      IconButton(onPressed: () => _info('Notifications', 'Your reminders and updates will appear here.'), icon: const Icon(Icons.notifications_none, color: ink)),
+    ]),
+    const SizedBox(height: 16),
+    Container(height: 195, padding: const EdgeInsets.all(20), decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), gradient: const LinearGradient(colors: [Color(0xFF16452D), Color(0xFF78905D)])), child: Stack(children: [
+      const Positioned(right: 0, bottom: 0, child: Icon(Icons.house_siding, color: Color(0x44FFFFFF), size: 120)),
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('MY VISION', style: TextStyle(color: Colors.white70, letterSpacing: 2, fontSize: 10)),
+        const SizedBox(height: 12),
+        const Text('Plan today,\nbuild tomorrow.', style: TextStyle(color: Colors.white, fontSize: 28, height: 1.1, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        const Text('Your land. Your designs. Your harvest.', style: TextStyle(color: Colors.white70, fontSize: 12)),
+        const Spacer(),
+        OutlinedButton(onPressed: () => _info('My Vision', 'Your long-term plans and milestones will be managed here.'), style: OutlinedButton.styleFrom(backgroundColor: cream, foregroundColor: forest, side: BorderSide.none), child: const Text('View Vision Board  →')),
+      ]),
+    ])),
+    const SizedBox(height: 20),
+    Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+      _shortcut(Icons.home_work_outlined, 'Sketch House', '3 designs', () => _open(_HousePage())),
+      _shortcut(Icons.map_outlined, 'Plot Survey', '2 plots', () => _open(const _PlotPage())),
+      _shortcut(Icons.spa_outlined, 'What I Planted', '6 crops', () => _open(_PlantingPage(crops: crops))),
+      _shortcut(Icons.checklist, 'Requirements', '12 items', () => _open(_PlantingPage(crops: crops))),
+    ]),
+    const SizedBox(height: 22),
+    _heading('My Plans & Projects', 'See all', () => setState(() => tab = 1)),
+    const SizedBox(height: 10),
+    Row(children: [
+      Expanded(child: _projectCard('Dream Home – Plot A', 'Concept 02 • 3BHK • 180 m²', Icons.home_work_outlined, () => _open(_HousePage()))),
+      const SizedBox(width: 10),
+      Expanded(child: _projectCard('Green Valley Plot', '0.8 acre • Survey done', Icons.landscape_outlined, () => _open(const _PlotPage()))),
+    ]),
+    const SizedBox(height: 18),
+    Row(children: [
+      Expanded(child: _panel('Calendar', 'Upcoming activities', Icons.calendar_month, 'Review plot survey and farm requirements.')),
+      const SizedBox(width: 10),
+      Expanded(child: _panel('Notebook', 'Quick notes', Icons.edit_note, 'Save ideas, measurements and reminders.')),
+    ]),
+    const SizedBox(height: 20),
+    _heading('What I have planted', 'View all', () => _open(_PlantingPage(crops: crops))),
+    const SizedBox(height: 10),
+    SizedBox(height: 125, child: ListView(scrollDirection: Axis.horizontal, children: crops.map((c) => Container(width: 135, margin: const EdgeInsets.only(right: 10), padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFEAE8DE))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Expanded(child: Center(child: Icon(Icons.spa, color: forest, size: 38))), Text(c, style: const TextStyle(color: ink, fontWeight: FontWeight.bold)), const Text('Growing well', style: TextStyle(color: forest, fontSize: 11))]))).toList())),
+    const SizedBox(height: 18),
+    Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: sage, borderRadius: BorderRadius.circular(17)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Expected Output', style: TextStyle(color: ink, fontWeight: FontWeight.bold, fontSize: 18)),
+      const Row(children: [Expanded(child: _Metric('120 kg', 'Est. harvest')), Expanded(child: _Metric('₹ 48,500', 'Est. income')), Expanded(child: _Metric('45 days', 'Next harvest'))]),
+      FilledButton(onPressed: () => _open(_PlantingPage(crops: crops)), style: FilledButton.styleFrom(backgroundColor: forest), child: const Center(child: Text('See detailed plan  →'))),
+    ])),
+  ]);
+
+  Widget _shortcut(IconData icon, String title, String subtitle, VoidCallback tap) => InkWell(onTap: tap, child: SizedBox(width: 76, child: Column(children: [
+    CircleAvatar(radius: 25, backgroundColor: sage, child: Icon(icon, color: forest)),
+    const SizedBox(height: 6), Text(title, textAlign: TextAlign.center, style: const TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.bold)),
+    Text(subtitle, style: const TextStyle(color: muted, fontSize: 9)),
+  ])));
+
+  Widget _heading(String title, String action, VoidCallback tap) => Row(children: [
+    Expanded(child: Text(title, style: const TextStyle(color: ink, fontSize: 18, fontWeight: FontWeight.bold))),
+    TextButton(onPressed: tap, child: Text(action, style: const TextStyle(color: forest))),
+  ]);
+
+  Widget _projectCard(String title, String subtitle, IconData icon, VoidCallback tap) => InkWell(onTap: tap, child: Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFEAE8DE))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Container(height: 65, decoration: BoxDecoration(color: sage, borderRadius: BorderRadius.circular(10)), child: Center(child: Icon(icon, color: forest, size: 38))),
+    const SizedBox(height: 8), Text(title, style: const TextStyle(color: ink, fontWeight: FontWeight.bold, fontSize: 12)),
+    Text(subtitle, style: const TextStyle(color: muted, fontSize: 10)),
+    const SizedBox(height: 8), const LinearProgressIndicator(value: .65, color: forest, backgroundColor: sage, minHeight: 5),
+  ])));
+
+  Widget _panel(String title, String subtitle, IconData icon, String body) => Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Icon(icon, color: forest), Text(title, style: const TextStyle(color: ink, fontWeight: FontWeight.bold)),
+    Text(subtitle, style: const TextStyle(color: muted, fontSize: 10)), const SizedBox(height: 8),
+    Text(body, style: const TextStyle(color: muted, fontSize: 11)),
+  ]));
+
+  Widget _projects() => _Page(title: 'Projects', subtitle: 'Your designs and development plans', children: [
+    _Tile(Icons.home_work_outlined, 'Dream Home – Plot A', 'Concept 02 • 3 bedrooms • 180 m²', () => _open(_HousePage())),
+    _Tile(Icons.calculate_outlined, 'Construction estimate', 'Materials, labour and project costs', () => _info('Cost estimate', 'Detailed project costs will be linked to each design.')),
+  ]);
+
+  Widget _plots() => _Page(title: 'Plots', subtitle: 'Land records, surveys and leases', children: [
+    _Tile(Icons.landscape_outlined, 'Green Valley Plot', '0.8 acre • Survey completed • Lease active', () => _open(const _PlotPage())),
+    _Tile(Icons.add_location_alt_outlined, 'Add a plot', 'Record area, dimensions, soil and water', () => _create('Plot')),
+  ]);
+
+  Widget _profile() => _Page(title: 'Profile', subtitle: 'Your personal workspace', children: [
+    const CircleAvatar(radius: 35, backgroundColor: sage, child: Icon(Icons.person, color: forest, size: 38)),
+    _Tile(Icons.account_circle_outlined, 'Personal details', 'Profile and preferences', () => _info('Personal details', 'Your profile settings will appear here.')),
+    _Tile(Icons.backup_outlined, 'Data and backup', 'Sync and export your records', () => _info('Data and backup', 'Cloud sync and export will be connected here.')),
+  ]);
+
+  void _quickAdd() => showModalBottomSheet(context: context, backgroundColor: cream, showDragHandle: true, builder: (context) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+    const Padding(padding: EdgeInsets.all(12), child: Text('Create something new', style: TextStyle(color: ink, fontSize: 19, fontWeight: FontWeight.bold))),
+    _Tile(Icons.folder_outlined, 'New project', 'House, business or development', () { Navigator.pop(context); _create('Project'); }),
+    _Tile(Icons.map_outlined, 'Add a plot', 'Land record and survey', () { Navigator.pop(context); _create('Plot'); }),
+    _Tile(Icons.spa_outlined, 'Planting plan', 'Crops, requirements and harvest', () { Navigator.pop(context); _open(_PlantingPage(crops: crops)); }),
+    _Tile(Icons.event_outlined, 'Reminder', 'Record an upcoming activity', () { Navigator.pop(context); _create('Reminder'); }),
+  ])));
+
+  void _create(String kind) {
+    final c = TextEditingController();
+    showDialog(context: context, builder: (context) => AlertDialog(backgroundColor: cream, title: Text('New ' + kind), content: TextField(controller: c, decoration: InputDecoration(labelText: kind + ' name')), actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      FilledButton(onPressed: () { if (c.text.trim().isNotEmpty) setState(() => projects.add(c.text.trim())); Navigator.pop(context); }, child: const Text('Create')),
+    ]));
+  }
+  void _info(String title, String body) => showDialog(context: context, builder: (context) => AlertDialog(backgroundColor: cream, title: Text(title), content: Text(body), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))]));
+  void _open(Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
 }
 
+class _PlantingPage extends StatelessWidget {
+  const _PlantingPage({required this.crops});
+  final List<String> crops;
+  @override
+  Widget build(BuildContext context) => _Page(title: 'Planting Plan', subtitle: 'Green Valley Plot • Kolar', children: [
+    const Text('What I have planted', style: TextStyle(color: ink, fontSize: 22, fontWeight: FontWeight.bold)),
+    const Text('6 crops • 0.8 acre • Season: June – August', style: TextStyle(color: muted)),
+    ...crops.map((c) => Card(color: Colors.white, child: ListTile(leading: const CircleAvatar(backgroundColor: sage, child: Icon(Icons.spa, color: forest)), title: Text(c, style: const TextStyle(color: ink, fontWeight: FontWeight.bold)), subtitle: const Text('Growing well • Harvest plan'))),
+    const SizedBox(height: 14),
+    const Text('Area Requirements', style: TextStyle(color: ink, fontSize: 20, fontWeight: FontWeight.bold)),
+    ...['Soil & manure', 'Drip irrigation', 'Seeds & saplings', 'Fertiliser (NPK)', 'Mulch & stakes', 'Natural pest spray'].asMap().entries.map((e) => CheckboxListTile(value: e.key < 3, onChanged: (_) {}, activeColor: forest, title: Text(e.value, style: const TextStyle(color: ink)), contentPadding: EdgeInsets.zero)),
+    const Text('Expected Output', style: TextStyle(color: ink, fontSize: 20, fontWeight: FontWeight.bold)),
+    const Row(children: [Expanded(child: _Metric('120 kg', 'Est. harvest')), Expanded(child: _Metric('₹ 48,500', 'Est. income')), Expanded(child: _Metric('45 days', 'Next harvest'))]),
+  ]);
+}
+
+class _PlotPage extends StatelessWidget {
+  const _PlotPage();
+  @override
+  Widget build(BuildContext context) => _Page(title: 'Plot Survey', subtitle: 'Green Valley Plot • 0.8 acre', children: [
+    Container(height: 210, decoration: BoxDecoration(color: const Color(0xFFDDE8D1), borderRadius: BorderRadius.circular(18)), child: const Center(child: Icon(Icons.satellite_alt, color: forest, size: 90))),
+    const Row(children: [Expanded(child: _Metric('0.8 acre', 'Total area')), Expanded(child: _Metric('82 × 52 m', 'Dimensions'))]),
+    const _Detail('Soil', 'Red sandy loam'), const _Detail('Water', 'Borewell + pond'), const _Detail('Road access', '4 m wide • East side'), const _Detail('Lease', 'Active • 2 years'),
+  ]);
+}
+
+class _HousePage extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => _Page(title: 'Sketch House', subtitle: 'Dream Home – Plot A', children: [
+    Container(height: 210, decoration: BoxDecoration(color: const Color(0xFFE9E8DF), borderRadius: BorderRadius.circular(18)), child: const Center(child: Icon(Icons.architecture, color: forest, size: 95))),
+    const Text('Concept 02 • 3 bedrooms • 180 m²', style: TextStyle(color: ink, fontWeight: FontWeight.bold)),
+    const _Detail('Living room', '18.0 m²'), const _Detail('Kitchen', '10.8 m²'), const _Detail('Bedroom 1', '11.9 m²'), const _Detail('Bedroom 2', '9.9 m²'), const _Detail('Materials', 'Brick • Tile • Polished concrete'),
+    const _Metric('₹ 32,40,000', 'Illustrative cost estimate'),
+    FilledButton(onPressed: () => _info(context, 'Floor plan editor', 'Drawing, room measurements and 3D preview are the next design milestone.'), style: FilledButton.styleFrom(backgroundColor: forest), child: const Text('Open floor plan tools')),
+  ]);
+}
+
+class _Page extends StatelessWidget {
+  const _Page({required this.title, required this.subtitle, required this.children});
+  final String title, subtitle; final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => Scaffold(backgroundColor: cream, appBar: AppBar(backgroundColor: cream, foregroundColor: ink, elevation: 0, title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(fontWeight: FontWeight.bold)), Text(subtitle, style: const TextStyle(fontSize: 11, color: muted))])), body: ListView(padding: const EdgeInsets.all(18), children: children));
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile(this.icon, this.title, this.subtitle, this.tap);
+  final IconData icon; final String title, subtitle; final VoidCallback tap;
+  @override
+  Widget build(BuildContext context) => Card(color: Colors.white, elevation: 0, child: ListTile(onTap: tap, leading: CircleAvatar(backgroundColor: sage, child: Icon(icon, color: forest)), title: Text(title, style: const TextStyle(color: ink, fontWeight: FontWeight.w600)), subtitle: Text(subtitle, style: const TextStyle(color: muted, fontSize: 12)), trailing: const Icon(Icons.chevron_right, color: muted)));
+}
+class _Metric extends StatelessWidget {
+  const _Metric(this.value, this.label); final String value, label;
+  @override
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.all(7), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(value, style: const TextStyle(color: forest, fontWeight: FontWeight.bold, fontSize: 15)), Text(label, style: const TextStyle(color: muted, fontSize: 10))]));
+}
+class _Detail extends StatelessWidget {
+  const _Detail(this.label, this.value); final String label, value;
+  @override
+  Widget build(BuildContext context) => ListTile(contentPadding: EdgeInsets.zero, title: Text(label, style: const TextStyle(color: muted, fontSize: 12)), trailing: Text(value, style: const TextStyle(color: ink, fontWeight: FontWeight.w600)));
+}
+void _info(BuildContext context, String title, String body) => showDialog(context: context, builder: (context) => AlertDialog(backgroundColor: cream, title: Text(title), content: Text(body), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))]));
