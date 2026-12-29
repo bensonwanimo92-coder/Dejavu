@@ -522,9 +522,11 @@ export const exportAskWanimooPlans = onCall({ enforceAppCheck: false }, async (r
     throw new HttpsError('failed-precondition', 'Explicitly confirm use of your plans for private AI training.');
   }
   const uid = request.auth.uid;
+  // Read one extra record so the UI can accurately warn when an export is capped.
   const snapshot = await db.collection('users').doc(uid)
-    .collection('futurePlans').limit(500).get();
-  const plans = snapshot.docs.map((doc) => {
+    .collection('futurePlans').limit(501).get();
+  const truncated = snapshot.size > 500;
+  const plans = snapshot.docs.slice(0, 500).map((doc) => {
     const data = doc.data();
     const safe: Record<string, unknown> = {};
     for (const key of ['title', 'category', 'description', 'status', 'progress',
@@ -538,7 +540,7 @@ export const exportAskWanimooPlans = onCall({ enforceAppCheck: false }, async (r
     schemaVersion: 1,
     purpose: 'private_owner_training_export',
     plans,
-    truncated: snapshot.size === 500,
+    truncated,
   };
 });
 
