@@ -85,9 +85,9 @@ def main() -> None:
 
     def format_and_tokenize(row):
         prompt = (
-            "### Instruction:\\n" + row["instruction"].strip()
-            + ("\\n\\n### Context:\\n" + row["input"].strip() if row.get("input", "").strip() else "")
-            + "\\n\\n### Response:\\n" + row["output"].strip()
+            "### Instruction:\n" + row["instruction"].strip()
+            + ("\n\n### Context:\n" + row["input"].strip() if row.get("input", "").strip() else "")
+            + "\n\n### Response:\n" + row["output"].strip()
             + tokenizer.eos_token
         )
         return tokenizer(prompt, truncation=True, max_length=args.max_length)
