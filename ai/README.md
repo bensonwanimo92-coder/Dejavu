@@ -63,3 +63,14 @@ are reflected immediately and data remains isolated. Training should use
 explicitly consented, minimized examples of planning tasks and corrections,
 with personal facts removed. The context builder is a local preprocessing
 utility; it is not yet a live Firebase exporter or deployed retrieval service.
+
+
+## Run pipeline tests
+
+```bash
+python3 -m unittest discover -s ai/tests -v
+```
+
+These tests verify the smallest dataset split, rejection of unconsented examples,
+PII redaction, and default exclusion of plot location from private context.
+The Android GitHub Actions workflow runs these tests before Dart analysis.
