@@ -39,3 +39,27 @@ Omit `--qlora` for ordinary LoRA. `--resume` continues from the latest saved che
 ## 5. Fast-response strategy
 
 See [PERFORMANCE.md](PERFORMANCE.md). The serving process should stay warm, use bounded context, retrieve only relevant owner-scoped app records, cache deterministic calculations and common answers, and stream generated tokens. Measure time-to-first-token and tokens/second separately. A fast cached answer and a full reasoning response have different latency targets.
+
+
+## Private app context versus model training
+
+Dejavu's current planner stores records under the signed-in user's
+`users/{uid}/futurePlans` collection. Use `prepare_app_context.py` to convert
+an owner-authorized JSON export of those records into a compact, private
+inference snapshot:
+
+```bash
+python ai/prepare_app_context.py --input my_future_plans.json --output private_context.json
+```
+
+Plot locations are excluded by default. Add `--include-location` only when
+the owner wants location details included. Keep this output in an owner-isolated
+storage area; never commit it, put it in a shared dataset, or send it to another
+user's model context.
+
+**Raw private plans should not be baked into shared model weights.** Ask Benson
+should retrieve the current signed-in owner's plans at answer time, so edits
+are reflected immediately and data remains isolated. Training should use
+explicitly consented, minimized examples of planning tasks and corrections,
+with personal facts removed. The context builder is a local preprocessing
+utility; it is not yet a live Firebase exporter or deployed retrieval service.
