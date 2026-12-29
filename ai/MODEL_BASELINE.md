@@ -1,35 +1,43 @@
-# Ask Benson baseline model decision
+# Ask Wanimoo model baseline
 
-## Initial baseline
+## Integrated baseline
 
-- Model: `Qwen/Qwen3-0.6B`
-- Model card: https://huggingface.co/Qwen/Qwen3-0.6B
-- Declared model licence: Apache-2.0 (verify the model card and licence file again at download time).
-- Size: 0.6B parameters.
-- Reported language coverage: 100+ languages.
-- Why this candidate: small enough to be a practical first benchmark on rented/free GPU for LoRA experiments, with a multilingual starting point relevant to English and Kiswahili use.
+Use the existing project-owned model in
+[bensonwanimo92-coder/Bot.py](https://github.com/bensonwanimo92-coder/Bot.py),
+branch `ask-wanimoo-ai`, rather than introducing a separate Qwen/LoRA model.
 
-This is a **baseline to benchmark**, not a claim that a 0.6B model is already highly capable. Compare it against at least one African-language-focused candidate on a fixed Ask Benson test set before promoting it. Keep the base-model revision, licence text, tokenizer, and hashes in the training manifest.
+The current implementation is a PyTorch decoder-only Transformer trained from
+random initialization, with a byte-level tokenizer and starter configuration:
 
-## Training command
+- Vocabulary: 259 tokens
+- Context length: 128 tokens
+- Hidden size: 128
+- Attention heads: 4
+- Transformer layers: 2
 
-After a clean consented dataset has been prepared:
+The Colab notebook's 300-step Python curriculum is a pipeline smoke test only.
+It is not a capable coding or planning assistant. The private Dejavu export
+path is an experiment for owner-specific training and must be evaluated before
+any model is used to answer real planning questions.
 
-```bash
-python ai/train_lora.py \
-  --model Qwen/Qwen3-0.6B \
-  --data-dir data/processed \
-  --output-dir runs/ask-benson-qwen3-0.6b-v1 \
-  --target-modules q_proj,k_proj,v_proj,o_proj \
-  --qlora --resume
-```
+## Training
 
-Run this on a CUDA GPU. Do not attempt QLoRA on the 16 GB integrated-GPU laptop; it is a poor fit for 4-bit CUDA training. Use the laptop for data preparation, tests and small CPU inference benchmarks, and use a GPU runtime for adapter training.
+Use the existing notebook and trainer in Bot.py. For a private Dejavu run,
+set `USE_DEJAVU_DATA = True` in the Colab notebook and upload the JSON array
+exported by the signed-in owner. The notebook invokes
+`python -m model.dejavu_data` and passes the generated JSONL files to the
+existing `model.train` pipeline.
 
-## Model acceptance gates
+Keep checkpoints in private Google Drive. Do not commit the export, corpus,
+checkpoint or generated model files to GitHub.
 
-1. Validate the licence and exact model revision.
-2. Run the test suite for English, Kiswahili, plot arithmetic, budgets, planning, tool-use and refusal/privacy cases.
-3. Compare base versus adapter; reject an adapter if it regresses general quality or memorizes private data.
-4. Benchmark cold start, warm time-to-first-token, tokens/second, peak RAM/VRAM and p50/p95 latency.
-5. Keep the previous adapter and checkpoint until the candidate passes all gates.
+## Promotion gates
+
+1. Verify the notebook tests and model tests pass.
+2. Confirm the dataset manifest, source, consent and owner scope.
+3. Keep plan-level held-out examples separate from training.
+4. Measure train and validation loss and run task-level tests for arithmetic,
+   plan summaries, English and Kiswahili instructions.
+5. Test memorization and private-data leakage.
+6. Do not deploy until quality is materially better than the untrained
+   baseline and the inference service has authentication and isolation.
