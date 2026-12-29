@@ -1,0 +1,257 @@
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/material.dart';
+
+const _forest = Color(0xFF205D3B);
+const _cream = Color(0xFFF8F6EE);
+const _ink = Color(0xFF203B2C);
+const _muted = Color(0xFF718071);
+
+class AskBensonScreen extends StatefulWidget {
+  const AskBensonScreen({super.key});
+
+  @override
+  State<AskBensonScreen> createState() => _AskBensonScreenState();
+}
+
+class _AskBensonScreenState extends State<AskBensonScreen> {
+  final _controller = TextEditingController();
+  final _scroll = ScrollController();
+  final _messages = <_AssistantMessage>[];
+  bool _sending = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send([String? suggested]) async {
+    final text = (suggested ?? _controller.text).trim();
+    if (text.isEmpty || _sending) return;
+    setState(() {
+      _messages.add(_AssistantMessage(role: 'user', text: text));
+      _sending = true;
+      _controller.clear();
+    });
+    _jumpToEnd();
+    try {
+      final history = _messages.length > 1
+          ? _messages.take(_messages.length - 1).toList().take(8).map((m) => {
+                'role': m.role == 'assistant' ? 'model' : 'user',
+                'text': m.text,
+              }).toList()
+          : <Map<String, String>>[];
+      final callable = FirebaseFunctions.instance.httpsCallable(
+        'askBenson',
+        options: HttpsCallableOptions(timeout: const Duration(seconds: 65)),
+      );
+      final result = await callable.call(<String, dynamic>{
+        'message': text,
+        'history': history,
+      });
+      final data = Map<String, dynamic>.from(result.data as Map);
+      final answer = data['answer'];
+      if (answer is! String || answer.trim().isEmpty) {
+        throw StateError('Ask Benson returned an empty response.');
+      }
+      if (!mounted) return;
+      setState(() => _messages.add(
+        _AssistantMessage(role: 'assistant', text: answer.trim()),
+      ));
+    } on FirebaseFunctionsException catch (error) {
+      if (!mounted) return;
+      final message = error.code == 'failed-precondition'
+          ? 'Ask Benson is not configured yet. The secure AI key still needs to be added to Firebase.'
+          : error.message ?? 'I could not connect just now. Please try again.';
+      setState(() => _messages.add(
+        _AssistantMessage(role: 'assistant', text: message),
+      ));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _messages.add(const _AssistantMessage(
+        role: 'assistant',
+        text: 'Something went wrong while contacting Ask Benson. Please try again.',
+      )));
+    } finally {
+      if (mounted) {
+        setState(() => _sending = false);
+        _jumpToEnd();
+      }
+    }
+  }
+
+  void _jumpToEnd() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) {
+        _scroll.animateTo(
+          _scroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _cream,
+      appBar: AppBar(
+        backgroundColor: _cream,
+        title: const Row(children: [
+          CircleAvatar(
+            radius: 17,
+            backgroundColor: Color(0xFFE8EEDC),
+            child: Icon(Icons.auto_awesome, color: _forest, size: 19),
+          ),
+          SizedBox(width: 10),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Ask Benson', style: TextStyle(
+              color: _ink, fontSize: 17, fontWeight: FontWeight.bold,
+            )),
+            Text('Your Dejavu planning assistant', style: TextStyle(
+              color: _muted, fontSize: 11,
+            )),
+          ]),
+        ]),
+      ),
+      body: Column(children: [
+        Expanded(
+          child: _messages.isEmpty
+              ? _welcome()
+              : ListView.builder(
+                  controller: _scroll,
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                  itemCount: _messages.length + (_sending ? 1 : 0),
+                  itemBuilder: (context, index) {
+                    if (index == _messages.length) {
+                      return const Align(
+                        alignment: Alignment.centerLeft,
+                        child: Padding(
+                          padding: EdgeInsets.all(12),
+                          child: Text('Ask Benson is thinking…',
+                            style: TextStyle(color: _muted, fontSize: 12)),
+                        ),
+                      );
+                    }
+                    final item = _messages[index];
+                    final mine = item.role == 'user';
+                    return Align(
+                      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                      child: Container(
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.sizeOf(context).width * .84,
+                        ),
+                        margin: const EdgeInsets.symmetric(vertical: 5),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: mine ? _forest : Colors.white,
+                          borderRadius: BorderRadius.circular(17),
+                        ),
+                        child: SelectableText(item.text, style: TextStyle(
+                          color: mine ? Colors.white : _ink,
+                          height: 1.42, fontSize: 14,
+                        )),
+                      ),
+                    );
+                  },
+                ),
+        ),
+        SafeArea(
+          top: false,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 9, 12, 12),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: Color(0xFFEAE8DE))),
+            ),
+            child: Row(children: [
+              Expanded(
+                child: TextField(
+                  controller: _controller,
+                  minLines: 1,
+                  maxLines: 5,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => _send(),
+                  decoration: const InputDecoration(
+                    hintText: 'Ask about your plans…',
+                    filled: true,
+                    fillColor: _cream,
+                    contentPadding: EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(22)),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filled(
+                onPressed: _sending ? null : () => _send(),
+                style: IconButton.styleFrom(
+                  backgroundColor: _forest, foregroundColor: Colors.white,
+                ),
+                icon: const Icon(Icons.arrow_upward_rounded),
+              ),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _welcome() => ListView(
+    padding: const EdgeInsets.fromLTRB(22, 32, 22, 20),
+    children: [
+      const CircleAvatar(
+        radius: 31,
+        backgroundColor: Color(0xFFE8EEDC),
+        child: Icon(Icons.auto_awesome, color: _forest, size: 30),
+      ),
+      const SizedBox(height: 18),
+      const Text('Hello. I’m Ask Benson.',
+        style: TextStyle(color: _ink, fontSize: 25, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8),
+      const Text(
+        'Let’s turn your ideas into a clear plan. I can help you think through projects, land, farming, house designs and budgets.',
+        style: TextStyle(color: _muted, height: 1.5, fontSize: 14),
+      ),
+      const SizedBox(height: 25),
+      const Text('TRY ASKING', style: TextStyle(
+        color: _muted, fontSize: 10, letterSpacing: 1.5, fontWeight: FontWeight.bold,
+      )),
+      const SizedBox(height: 10),
+      _suggestion('Help me organise my current projects.'),
+      _suggestion('Calculate the area of a 30 by 40 metre plot.'),
+      _suggestion('Help me create a planting plan for this season.'),
+      _suggestion('What should I prioritise next?'),
+      const SizedBox(height: 18),
+      const Text(
+        'Ask Benson can read your saved Dejavu plans to give more relevant guidance. It cannot change or delete your records.',
+        style: TextStyle(color: _muted, fontSize: 11, height: 1.4),
+      ),
+    ],
+  );
+
+  Widget _suggestion(String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 9),
+    child: OutlinedButton(
+      onPressed: _sending ? null : () => _send(text),
+      style: OutlinedButton.styleFrom(
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        foregroundColor: _ink,
+        side: const BorderSide(color: Color(0xFFDCE3D5)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+      ),
+      child: Text(text),
+    ),
+  );
+}
+
+class _AssistantMessage {
+  const _AssistantMessage({required this.role, required this.text});
+  final String role;
+  final String text;
+}
