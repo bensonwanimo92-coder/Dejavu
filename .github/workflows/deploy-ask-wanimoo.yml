@@ -2,6 +2,15 @@ name: Deploy Ask Wanimoo callable
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - rebuild/property-development-platform
+    paths:
+      - '.github/workflows/deploy-ask-wanimoo.yml'
+      - 'functions/**'
+      - 'firebase.json'
+      - 'functions/package.json'
+      - 'functions/package-lock.json'
 
 permissions:
   contents: read
