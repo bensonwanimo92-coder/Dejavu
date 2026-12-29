@@ -1,76 +1,53 @@
-# Ask Benson training workspace
+# Ask Wanimoo integration workspace
 
-This folder starts the owned-model data pipeline. It does not yet contain a trained model or an app-data exporter.
+Dejavu is integrating the existing project-owned Ask Wanimoo model from
+[bensonwanimo92-coder/Bot.py](https://github.com/bensonwanimo92-coder/Bot.py),
+branch `ask-wanimoo-ai`. The canonical training code is its PyTorch
+byte-level Transformer and Google Colab notebook. The Qwen/LoRA files in this
+folder are legacy experiments and are not the selected integration path.
 
-## 1. Prepare approved examples
+## Private Dejavu data flow
 
-Create a JSONL file where every row contains an explicit `"consent": true`, an `instruction`, an `output`, and optional `input` and `source`. Do not include passwords, tokens, private keys or unnecessary personal identifiers.
+1. In Ask Benson, use the download/export icon and confirm that you want to
+   prepare a private training export.
+2. The authenticated Firebase callable reads only your own
+   `users/{uid}/futurePlans` records. It excludes location, document IDs,
+   account identifiers and private messages.
+3. Paste the copied JSON array into a local file named `dejavu-plans.json`.
+4. In the Ask Wanimoo Colab notebook, set `USE_DEJAVU_DATA = True` and upload
+   that file when prompted.
+5. The notebook runs `python -m model.dejavu_data` and sends its output to the
+   existing byte-level trainer. Checkpoints stay in your private Google Drive.
 
-Example:
+Do not commit the export, generated corpus, checkpoints or model artifacts to
+GitHub. This export is for the signed-in owner's private experiment only.
+It does not make the model production-ready and it does not automatically
+share the data with other users.
 
-```json
-{"consent":true,"instruction":"Estimate the area of a rectangular plot measuring 30 m by 40 m.","input":"","output":"30 × 40 = 1,200 square metres. This is a rectangular area estimate, not a survey of irregular boundaries.","source":"approved planning example"}
-```
+## Important limitations
 
-## 2. Clean and split
+The existing model is a very small research baseline trained from random
+initialization. Its starter 300-step curriculum verifies the pipeline; it
+does not demonstrate reliable coding or planning. A small app export cannot
+teach broad reasoning by itself. Keep held-out plans, run task-level tests,
+and inspect validation metrics before promoting any checkpoint.
 
-```bash
-python ai/prepare_dataset.py --input approved_examples.jsonl --output-dir data/processed
-```
+The Firebase `askBenson` callable still does not generate answers. The
+persistent authenticated inference service and live owner-scoped context
+retrieval are separate work still required. Colab is for training, not
+reliable production inference hosting.
 
-The script rejects rows without explicit consent, redacts common secret patterns, removes exact duplicates, and writes train/validation/test splits plus a manifest.
+## Existing pipeline utilities
 
-## 3. Training
+- `prepare_dataset.py`: validates explicitly consented task examples,
+  sanitizes, deduplicates and splits them.
+- `prepare_app_context.py`: creates a private inference snapshot from an
+  already owner-authorized export.
+- `tests/`: regression tests for data preparation.
+- `PERFORMANCE.md`: latency and serving measurement guidance.
 
-The trainer is intentionally not wired to a model yet. Before training, select and verify a base model's licence, supported languages, context length, hardware requirements and commercial-use terms. Then add a reproducible LoRA/QLoRA trainer and evaluation harness. Do not train on raw Firebase exports.
-
-
-## 4. Train an owned adapter
-
-First verify the base model's licence, architecture and memory requirements. Then prepare a dataset as above and run on a CUDA GPU:
-
-```bash
-pip install -r ai/requirements.txt
-python ai/train_lora.py --model YOUR_VERIFIED_MODEL_ID --data-dir data/processed --output-dir runs/ask-benson-v1 --qlora --resume
-```
-
-Omit `--qlora` for ordinary LoRA. `--resume` continues from the latest saved checkpoint when one exists. The trainer writes an adapter, tokenizer, training state and manifest. Some model families use different LoRA target-module names; inspect the selected model before training and adjust `targets` in the trainer if needed. Never run against an unreviewed model licence or unconsented dataset.
-
-## 5. Fast-response strategy
-
-See [PERFORMANCE.md](PERFORMANCE.md). The serving process should stay warm, use bounded context, retrieve only relevant owner-scoped app records, cache deterministic calculations and common answers, and stream generated tokens. Measure time-to-first-token and tokens/second separately. A fast cached answer and a full reasoning response have different latency targets.
-
-
-## Private app context versus model training
-
-Dejavu's current planner stores records under the signed-in user's
-`users/{uid}/futurePlans` collection. Use `prepare_app_context.py` to convert
-an owner-authorized JSON export of those records into a compact, private
-inference snapshot:
-
-```bash
-python ai/prepare_app_context.py --input my_future_plans.json --output private_context.json
-```
-
-Plot locations are excluded by default. Add `--include-location` only when
-the owner wants location details included. Keep this output in an owner-isolated
-storage area; never commit it, put it in a shared dataset, or send it to another
-user's model context.
-
-**Raw private plans should not be baked into shared model weights.** Ask Benson
-should retrieve the current signed-in owner's plans at answer time, so edits
-are reflected immediately and data remains isolated. Training should use
-explicitly consented, minimized examples of planning tasks and corrections,
-with personal facts removed. The context builder is a local preprocessing
-utility; it is not yet a live Firebase exporter or deployed retrieval service.
-
-
-## Run pipeline tests
+Run tests:
 
 ```bash
 python3 -m unittest discover -s ai/tests -v
 ```
-
-These tests verify the smallest dataset split, rejection of unconsented examples,
-PII redaction, and default exclusion of plot location from private context.
-The Android GitHub Actions workflow runs these tests before Dart analysis.
