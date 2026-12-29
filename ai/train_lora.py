@@ -35,6 +35,7 @@ def main() -> None:
     parser.add_argument("--gradient-accumulation", type=int, default=8)
     parser.add_argument("--learning-rate", type=float, default=2e-4)
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--target-modules", default="q_proj,k_proj,v_proj,o_proj", help="Comma-separated module names for the selected model family")
     parser.add_argument("--qlora", action="store_true", help="Use 4-bit quantization when CUDA is available")
     args = parser.parse_args()
 
@@ -68,7 +69,9 @@ def main() -> None:
         model = prepare_model_for_kbit_training(model)
     model.config.use_cache = False
 
-    targets = ["q_proj", "k_proj", "v_proj", "o_proj"]
+    targets = [name.strip() for name in args.target_modules.split(",") if name.strip()]
+    if not targets:
+        raise SystemExit("At least one LoRA target module is required.")
     lora = LoraConfig(
         r=16, lora_alpha=32, lora_dropout=0.05,
         bias="none", task_type="CAUSAL_LM", target_modules=targets,
@@ -138,6 +141,7 @@ def main() -> None:
     manifest = {
         "base_model": args.model,
         "adapter_type": "LoRA",
+        "target_modules": targets,
         "quantized_4bit": args.qlora,
         "train_examples": len(tokenized["train"]),
         "validation_examples": len(tokenized["validation"]),
