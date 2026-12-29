@@ -7,7 +7,7 @@ on:
         description: Branch containing the Firebase rules and indexes to deploy
         required: true
         type: string
-        default: ui/mockup-replica
+        default: rebuild/property-development-platform
 
 permissions:
   contents: read
