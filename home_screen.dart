@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/future_planner_service.dart';
 
 const forest = Color(0xFF205D3B);
 const cream = Color(0xFFF8F6EE);
@@ -14,7 +15,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int tab = 0;
-  final projects = <String>['Dream Home – Plot A', 'Green Valley Plot'];
+  final _planner = FuturePlannerService();
   final crops = <String>['Tomato', 'Banana', 'Chilli'];
 
   @override
@@ -85,11 +86,7 @@ class _HomeScreenState extends State<HomeScreen> {
     const SizedBox(height: 22),
     _heading('My Plans & Projects', 'See all', () => setState(() => tab = 1)),
     const SizedBox(height: 10),
-    Row(children: [
-      Expanded(child: _projectCard('Dream Home – Plot A', 'Concept 02 • 3BHK • 180 m²', Icons.home_work_outlined, () => _open(_HousePage()))),
-      const SizedBox(width: 10),
-      Expanded(child: _projectCard('Green Valley Plot', '0.8 acre • Survey done', Icons.landscape_outlined, () => _open(const _PlotPage()))),
-    ]),
+    _plansPreview(),
     const SizedBox(height: 18),
     Row(children: [
       Expanded(child: _panel('Calendar', 'Upcoming activities', Icons.calendar_month, 'Review plot survey and farm requirements.')),
@@ -132,9 +129,29 @@ class _HomeScreenState extends State<HomeScreen> {
     Text(body, style: const TextStyle(color: muted, fontSize: 11)),
   ]));
 
-  Widget _projects() => _Page(title: 'Projects', subtitle: 'Your designs and development plans', children: [
-    _Tile(Icons.home_work_outlined, 'Dream Home – Plot A', 'Concept 02 • 3 bedrooms • 180 m²', () => _open(_HousePage())),
-    _Tile(Icons.calculate_outlined, 'Construction estimate', 'Materials, labour and project costs', () => _info('Cost estimate', 'Detailed project costs will be linked to each design.')),
+  Widget _projects() => _Page(title: 'Projects', subtitle: 'Your saved plans and development goals', children: [
+    Align(alignment: Alignment.centerRight, child: FilledButton.icon(
+      onPressed: () => _create('Project'),
+      icon: const Icon(Icons.add),
+      label: const Text('New project'),
+      style: FilledButton.styleFrom(backgroundColor: forest),
+    )),
+    StreamBuilder<List<Map<String, dynamic>>>(
+      stream: _planner.watchPlans(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator(color: forest)));
+        }
+        if (snapshot.hasError) {
+          return _panel('Could not load plans', 'Firestore', Icons.cloud_off, 'Check your connection and account permissions, then retry.');
+        }
+        final plans = snapshot.data ?? [];
+        if (plans.isEmpty) {
+          return _panel('Your workspace is ready', 'Start with one goal', Icons.folder_open, 'Create a project, plot, house design or planting plan. Your records will be saved to your account.');
+        }
+        return Column(children: plans.map((plan) => _savedPlanTile(plan)).toList());
+      },
+    ),
   ]);
 
   Widget _plots() => _Page(title: 'Plots', subtitle: 'Land records, surveys and leases', children: [
@@ -157,11 +174,95 @@ class _HomeScreenState extends State<HomeScreen> {
   ])));
 
   void _create(String kind) {
-    final c = TextEditingController();
-    showDialog(context: context, builder: (context) => AlertDialog(backgroundColor: cream, title: Text('New $kind'), content: TextField(controller: c, decoration: InputDecoration(labelText: '$kind name')), actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-      FilledButton(onPressed: () { if (c.text.trim().isNotEmpty) setState(() => projects.add(c.text.trim())); Navigator.pop(context); }, child: const Text('Create')),
-    ]));
+    final controller = TextEditingController();
+    final description = TextEditingController();
+    final category = switch (kind.toLowerCase()) {
+      'plot' => 'plot',
+      'planting plan' => 'planting',
+      'reminder' => 'reminder',
+      _ => 'project',
+    };
+    showDialog(context: context, builder: (dialogContext) => AlertDialog(
+      backgroundColor: cream,
+      title: Text('New $kind'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: controller, maxLength: 100, decoration: InputDecoration(labelText: '$kind name')),
+        TextField(controller: description, maxLines: 2, maxLength: 1000, decoration: const InputDecoration(labelText: 'Description (optional)')),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: () async {
+            if (controller.text.trim().isEmpty) return;
+            try {
+              await _planner.createPlan(title: controller.text, category: category, description: description.text);
+              if (!mounted) return;
+              Navigator.pop(dialogContext);
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Plan saved to your Dejavu workspace.')));
+            } catch (error) {
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save plan: $error')));
+            }
+          },
+          style: FilledButton.styleFrom(backgroundColor: forest),
+          child: const Text('Save'),
+        ),
+      ],
+    ));
+  }
+
+  Widget _plansPreview() => StreamBuilder<List<Map<String, dynamic>>>(
+    stream: _planner.watchPlans(),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const SizedBox(height: 72, child: Center(child: CircularProgressIndicator(color: forest)));
+      }
+      final plans = snapshot.data ?? [];
+      if (plans.isEmpty) {
+        return _panel('Your plans will appear here', 'Start building your future', Icons.folder_open, 'Use the + button to save your first project, plot or goal.');
+      }
+      return Column(children: plans.take(2).map((plan) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: _savedPlanTile(plan),
+      )).toList());
+    },
+  );
+
+  Widget _savedPlanTile(Map<String, dynamic> plan) {
+    final title = plan['title'] as String? ?? 'Untitled plan';
+    final description = plan['description'] as String? ?? '';
+    final category = plan['category'] as String? ?? 'project';
+    final progress = ((plan['progress'] as num?)?.toDouble() ?? 0).clamp(0, 100) / 100;
+    final icon = switch (category) {
+      'plot' => Icons.landscape_outlined,
+      'planting' => Icons.spa_outlined,
+      'house' => Icons.home_work_outlined,
+      'reminder' => Icons.event_outlined,
+      _ => Icons.folder_outlined,
+    };
+    return Card(color: Colors.white, elevation: 0, child: ListTile(
+      leading: CircleAvatar(backgroundColor: sage, child: Icon(icon, color: forest)),
+      title: Text(title, style: const TextStyle(color: ink, fontWeight: FontWeight.w600)),
+      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (description.isNotEmpty) Text(description, maxLines: 1, overflow: TextOverflow.ellipsis),
+        const SizedBox(height: 6),
+        LinearProgressIndicator(value: progress, color: forest, backgroundColor: sage, minHeight: 4),
+      ]),
+      trailing: PopupMenuButton<String>(
+        onSelected: (value) async {
+          try {
+            if (value == 'complete') await _planner.updateProgress(plan['id'] as String, 100);
+            if (value == 'delete') await _planner.deletePlan(plan['id'] as String);
+          } catch (error) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Action failed: $error')));
+          }
+        },
+        itemBuilder: (_) => const [
+          PopupMenuItem(value: 'complete', child: Text('Mark complete')),
+          PopupMenuItem(value: 'delete', child: Text('Delete plan')),
+        ],
+      ),
+    ));
   }
   void _info(String title, String body) => showDialog(context: context, builder: (context) => AlertDialog(backgroundColor: cream, title: Text(title), content: Text(body), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))]));
   void _open(Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
