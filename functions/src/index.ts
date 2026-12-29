@@ -558,15 +558,16 @@ export const askBenson = onCall({ enforceAppCheck: false, timeoutSeconds: 30 }, 
     userRef.collection('futurePlans').limit(40).get(),
     userRef.collection('planNotes').limit(20).get(),
   ]);
-  const records = [
+  const rawRecords: Array<Record<string, unknown>> = [
     ...plansSnap.docs.map((doc) => ({ ...doc.data(), recordType: 'plan' })),
     ...notesSnap.docs.map((doc) => ({ ...doc.data(), recordType: 'note' })),
-  ].map((item) => ({
-    title: typeof item.title === 'string' ? item.title : 'Untitled',
-    category: typeof item.category === 'string' ? item.category : 'General',
-    description: typeof item.description === 'string' ? item.description : (typeof item.body === 'string' ? item.body : ''),
-    status: typeof item.status === 'string' ? item.status : 'not specified',
-    progress: typeof item.progress === 'number' ? item.progress : null,
+  ];
+  const records = rawRecords.map((item) => ({
+    title: typeof item['title'] === 'string' ? item['title'] : 'Untitled',
+    category: typeof item['category'] === 'string' ? item['category'] : 'General',
+    description: typeof item['description'] === 'string' ? item['description'] : (typeof item['body'] === 'string' ? item['body'] : ''),
+    status: typeof item['status'] === 'string' ? item['status'] : 'not specified',
+    progress: typeof item['progress'] === 'number' ? item['progress'] : null,
   }));
   const q = message.toLowerCase();
   const dimensions = message.match(/(\d+(?:\.\d+)?)\s*(?:m|metres?|meters?)?\s*(?:by|x|×)\s*(\d+(?:\.\d+)?)/i);
