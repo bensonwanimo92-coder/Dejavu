@@ -2,7 +2,6 @@ import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
-import { defineSecret } from 'firebase-functions/params';
 
 initializeApp();
 const db = getFirestore();
@@ -514,94 +513,14 @@ export const indexDirectConversation = onDocumentCreated('conversations/{convers
 });
 
 
-// Ask Benson: authenticated planning assistant. The Gemini key is a server secret;
-// user data is fetched only from the signed-in user's own futurePlans collection.
-const askBensonGeminiKey = defineSecret('ASK_BENSON_GEMINI_API_KEY');
-
-export const askBenson = onCall(
-  { secrets: [askBensonGeminiKey], timeoutSeconds: 60, memory: '256MiB', maxInstances: 10 },
-  async (request) => {
-    if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in to use Ask Benson.');
-    const uid = request.auth.uid;
-    const message = typeof request.data?.message === 'string' ? request.data.message.trim() : '';
-    if (!message || message.length > 4000) {
-      throw new HttpsError('invalid-argument', 'Your message must be between 1 and 4,000 characters.');
-    }
-
-    const historyInput = Array.isArray(request.data?.history) ? request.data.history : [];
-    const history = historyInput.slice(-8).flatMap((item: unknown) => {
-      if (!item || typeof item !== 'object') return [];
-      const entry = item as { role?: unknown; text?: unknown };
-      if ((entry.role !== 'user' && entry.role !== 'model') ||
-          typeof entry.text !== 'string' || entry.text.length > 4000) return [];
-      return [{ role: entry.role, parts: [{ text: entry.text }] }];
-    });
-
-    const plansSnap = await db.collection('users').doc(uid)
-      .collection('futurePlans').orderBy('updatedAt', 'desc').limit(30).get();
-    const plans = plansSnap.docs.map((doc) => {
-      const p = doc.data();
-      return {
-        id: doc.id,
-        title: String(p.title ?? '').slice(0, 100),
-        category: String(p.category ?? ''),
-        description: String(p.description ?? '').slice(0, 500),
-        status: String(p.status ?? ''),
-        progress: typeof p.progress === 'number' ? p.progress : 0,
-        areaSqMetres: typeof p.areaSqMetres === 'number' ? p.areaSqMetres : null,
-        lengthMetres: typeof p.lengthMetres === 'number' ? p.lengthMetres : null,
-        widthMetres: typeof p.widthMetres === 'number' ? p.widthMetres : null,
-        location: String(p.location ?? '').slice(0, 160),
-      };
-    });
-
-    const systemInstruction = [
-      'You are Ask Benson, the personal planning assistant inside Dejavu.',
-      'Help the signed-in user plan projects, land/plots, agriculture, house designs, budgets and daily tasks.',
-      'Be practical, thoughtful, honest about uncertainty, and explain calculations.',
-      'Use the supplied saved plans as private context. Never claim a task was saved or changed; this version is read-only.',
-      'Do not invent measurements, prices, survey facts, legal requirements or completed work.',
-      'For land area, distinguish rectangular estimates from surveyed irregular boundaries.',
-      'Ask one concise clarification when important information is missing.',
-      'Reply in the language the user uses, including English or Swahili.',
-      'Keep answers structured and concise unless detail is requested.'
-    ].join(' ');
-
-    const apiKey = askBensonGeminiKey.value();
-    if (!apiKey) throw new HttpsError('failed-precondition', 'Ask Benson AI is not configured yet.');
-    const contents = [
-      ...history,
-      { role: 'user', parts: [{ text: message }] }
-    ];
-    let response: Response;
-    try {
-      response = await fetch(
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey),
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemInstruction + '\\n\\nSaved Dejavu plans (JSON): ' + JSON.stringify(plans) }] },
-            contents,
-            generationConfig: { temperature: 0.45, maxOutputTokens: 1200 }
-          }),
-          signal: AbortSignal.timeout(50000)
-        }
-      );
-    } catch {
-      throw new HttpsError('unavailable', 'Ask Benson could not reach the AI service. Try again shortly.');
-    }
-    if (!response.ok) {
-      const status = response.status;
-      throw new HttpsError(status === 429 ? 'resource-exhausted' : 'unavailable',
-        status === 429 ? 'Ask Benson is busy. Try again in a moment.' : 'The AI service returned an error.');
-    }
-    const result = await response.json() as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const answer = result.candidates?.[0]?.content?.parts
-      ?.map((part) => part.text ?? '').join('').trim();
-    if (!answer) throw new HttpsError('unavailable', 'Ask Benson did not return a response. Please try again.');
-    return { answer, model: 'gemini-2.5-flash' };
+// Ask Benson owned-model endpoint placeholder. No third-party model is called here.
+// It remains unavailable until the project-owned inference service is deployed.
+export const askBenson = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError('unauthenticated', 'Sign in to use Ask Benson.');
   }
-);
+  throw new HttpsError(
+    'failed-precondition',
+    'Ask Benson training and its owned inference service are not deployed yet.'
+  );
+});
