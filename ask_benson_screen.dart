@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 const _forest = Color(0xFF205D3B);
 const _cream = Color(0xFFF8F6EE);
@@ -81,6 +84,61 @@ class _AskBensonScreenState extends State<AskBensonScreen> {
     }
   }
 
+  Future<void> _exportPrivateTrainingData() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Prepare private AI training export?'),
+        content: const Text(
+          'This copies your own Dejavu project and plot details to the clipboard '
+          'so you can upload them to your private Ask Wanimoo Colab session. '
+          'Location, account IDs and private messages are excluded. Do not share the export.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Prepare export'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final callable = FirebaseFunctions.instance.httpsCallable(
+        'exportAskWanimooPlans',
+        options: HttpsCallableOptions(timeout: const Duration(seconds: 30)),
+      );
+      final result = await callable.call(<String, dynamic>{
+        'confirmTrainingData': true,
+      });
+      final data = Map<String, dynamic>.from(result.data as Map);
+      final plans = data['plans'];
+      if (plans is! List) throw StateError('Invalid training export.');
+      await Clipboard.setData(ClipboardData(
+        text: const JsonEncoder.withIndent('  ').convert(plans),
+      ));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Copied ${plans.length} private plan records. Paste into dejavu-plans.json in Colab.'),
+        duration: const Duration(seconds: 6),
+      ));
+    } on FirebaseFunctionsException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(error.message ?? 'Could not prepare the training export.'),
+      ));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Could not prepare the training export. Please try again.'),
+      ));
+    }
+  }
+
   void _jumpToEnd() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
@@ -99,6 +157,13 @@ class _AskBensonScreenState extends State<AskBensonScreen> {
       backgroundColor: _cream,
       appBar: AppBar(
         backgroundColor: _cream,
+        actions: [
+          IconButton(
+            tooltip: 'Prepare private AI training export',
+            onPressed: _sending ? null : _exportPrivateTrainingData,
+            icon: const Icon(Icons.model_training_outlined, color: _forest),
+          ),
+        ],
         title: const Row(children: [
           CircleAvatar(
             radius: 17,
