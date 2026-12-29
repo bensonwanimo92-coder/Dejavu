@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/future_planner_service.dart';
+import 'ask_benson_screen.dart';
 
 const forest = Color(0xFF205D3B);
 const cream = Color(0xFFF8F6EE);
@@ -61,7 +62,7 @@ class _HomeScreenState extends State<HomeScreen> {
         Text('Good morning ☀️', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: ink)),
         Text('Let’s build your future.', style: TextStyle(color: muted, fontSize: 12)),
       ])),
-      IconButton(onPressed: () => _info('Notifications', 'Your reminders and updates will appear here.'), icon: const Icon(Icons.notifications_none, color: ink)),
+      IconButton(tooltip: 'Ask Benson', onPressed: () => _open(const AskBensonScreen()), icon: const Icon(Icons.auto_awesome, color: forest)),
     ]),
     const SizedBox(height: 16),
     Container(height: 195, padding: const EdgeInsets.all(20), decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), gradient: const LinearGradient(colors: [Color(0xFF16452D), Color(0xFF78905D)])), child: Stack(children: [
