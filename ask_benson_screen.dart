@@ -62,7 +62,7 @@ class _AskBensonScreenState extends State<AskBensonScreen> {
     } on FirebaseFunctionsException catch (error) {
       if (!mounted) return;
       final message = error.code == 'failed-precondition'
-          ? 'Ask Benson's owned model service has not been deployed yet. Your plans remain saved safely in Dejavu.'
+          ? "Ask Benson's owned model service has not been deployed yet. Your plans remain saved safely in Dejavu."
           : error.message ?? 'I could not connect just now. Please try again.';
       setState(() => _messages.add(
         _AssistantMessage(role: 'assistant', text: message),
