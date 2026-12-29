@@ -34,5 +34,5 @@ jobs:
       - name: Install Firebase CLI
         run: npm install --global firebase-tools
 
-      - name: Deploy Firestore rules and indexes
-        run: firebase deploy --only firestore:rules,firestore:indexes --project dejavu-94bc5 --non-interactive
+      - name: Deploy Firestore rules, indexes and Ask Wanimoo export function
+        run: firebase deploy --only firestore:rules,firestore:indexes,functions:exportAskWanimooPlans --project dejavu-94bc5 --non-interactive
