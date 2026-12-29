@@ -37,5 +37,8 @@ jobs:
       - name: Install Firebase CLI
         run: npm install --global firebase-tools
 
+      - name: Install Cloud Functions dependencies
+        run: npm install --prefix functions
+
       - name: Deploy only Ask Wanimoo callable
         run: firebase deploy --only functions:askBenson --project dejavu-94bc5 --non-interactive
