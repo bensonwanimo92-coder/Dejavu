@@ -158,7 +158,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _create(String kind) {
     final c = TextEditingController();
-    showDialog(context: context, builder: (context) => AlertDialog(backgroundColor: cream, title: Text('New ' + kind), content: TextField(controller: c, decoration: InputDecoration(labelText: kind + ' name')), actions: [
+    showDialog(context: context, builder: (context) => AlertDialog(backgroundColor: cream, title: Text('New $kind'), content: TextField(controller: c, decoration: InputDecoration(labelText: '$kind name')), actions: [
       TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
       FilledButton(onPressed: () { if (c.text.trim().isNotEmpty) setState(() => projects.add(c.text.trim())); Navigator.pop(context); }, child: const Text('Create')),
     ]));
