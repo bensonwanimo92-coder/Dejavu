@@ -174,7 +174,7 @@ class _PlantingPage extends StatelessWidget {
   Widget build(BuildContext context) => _Page(title: 'Planting Plan', subtitle: 'Green Valley Plot • Kolar', children: [
     const Text('What I have planted', style: TextStyle(color: ink, fontSize: 22, fontWeight: FontWeight.bold)),
     const Text('6 crops • 0.8 acre • Season: June – August', style: TextStyle(color: muted)),
-    ...crops.map((c) => Card(color: Colors.white, child: ListTile(leading: const CircleAvatar(backgroundColor: sage, child: Icon(Icons.spa, color: forest)), title: Text(c, style: const TextStyle(color: ink, fontWeight: FontWeight.bold)), subtitle: const Text('Growing well • Harvest plan'))),
+    ...crops.map((c) => Card(color: Colors.white, child: ListTile(leading: const CircleAvatar(backgroundColor: sage, child: Icon(Icons.spa, color: forest)), title: Text(c, style: const TextStyle(color: ink, fontWeight: FontWeight.bold)), subtitle: const Text('Growing well • Harvest plan')))),
     const SizedBox(height: 14),
     const Text('Area Requirements', style: TextStyle(color: ink, fontSize: 20, fontWeight: FontWeight.bold)),
     ...['Soil & manure', 'Drip irrigation', 'Seeds & saplings', 'Fertiliser (NPK)', 'Mulch & stakes', 'Natural pest spray'].asMap().entries.map((e) => CheckboxListTile(value: e.key < 3, onChanged: (_) {}, activeColor: forest, title: Text(e.value, style: const TextStyle(color: ink)), contentPadding: EdgeInsets.zero)),
