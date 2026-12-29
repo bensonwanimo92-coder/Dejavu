@@ -192,7 +192,7 @@ class _HomeScreenState extends State<HomeScreen> {
               onSelected: (value) async {
                 if (value == 'delete') {
                   try { await _planner.deletePlan(plot['id'] as String); }
-                  catch (error) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not delete plot: $error'))); }
+                  catch (error) { if (!context.mounted) return; ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not delete plot: $error'))); }
                 }
               },
               itemBuilder: (_) => const [PopupMenuItem(value: 'delete', child: Text('Delete plot'))],
